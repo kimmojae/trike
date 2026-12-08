@@ -9,7 +9,7 @@ screens and components.
 
 ## Rules
 
-- Answer the user in Korean. UI text is Korean.
+- Answer the user in Korean. UI text (menus, labels, messages) is English.
 - Never `git commit` unless asked; the user pushes.
 - Node comes from mise: install packages only through `web/package.json`, never globally.
 - Colours come from the Rex theme the user picked (`themes.json` in Rex.app), never hard-coded.

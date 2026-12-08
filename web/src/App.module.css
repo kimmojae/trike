@@ -4,7 +4,7 @@
 }
 
 .sidebar {
-  width: 240px;
+  width: 268px;
   flex: none;
   display: flex;
   flex-direction: column;
@@ -46,34 +46,6 @@
   flex: none;
 }
 
-.section {
-  padding: 4px 16px 6px;
-  font-size: 11px;
-  color: rgb(var(--super-text-tertiary));
-}
-
-.items {
-  list-style: none;
-  margin: 0;
-  padding: 0 8px;
-}
-
-.items li {
-  padding: 5px 8px;
-  border-radius: 6px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.items li:hover {
-  background: var(--super-hover);
-}
-
-.items li.on {
-  background: var(--super-selected);
-}
-
 .card {
   flex: 1;
   min-width: 0;
@@ -86,13 +58,19 @@
   overflow: hidden;
 }
 
+/* Files dragged over the window: the card shows it will take them. */
+.card.dropHover {
+  border-color: var(--super-accent);
+  box-shadow: inset 0 0 0 1px var(--super-accent);
+}
+
 /* 40px under a 6px margin puts the title level with the traffic lights (26px down). */
 .cardHeader {
   height: 40px;
   flex: none;
   display: flex;
   align-items: center;
-  padding: 0 14px;
+  padding: 0 8px 0 4px;
   border-bottom: 1px solid rgb(var(--super-border));
   transition: padding-left 0.2s ease;
 }
@@ -103,6 +81,8 @@
 }
 
 .title {
+  flex: 1;
+  padding-left: 10px;
   font-weight: 600;
 }
 

@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidBecomeActive(_ notification: Notification) {
         mainWindow?.refreshTheme()
+        state.refreshBranches()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -41,9 +42,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc func openDocument(_ sender: Any?) {
+        openPanel()
+    }
+
+    /// The open panel for files and folders, or for one of them when the start page asks.
+    func openPanel(files: Bool = true, folders: Bool = true) {
         let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = true
+        panel.canChooseFiles = files
+        panel.canChooseDirectories = folders
         panel.allowsMultipleSelection = true
         guard panel.runModal() == .OK else { return }
         application(NSApp, open: panel.urls)
@@ -51,6 +57,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func toggleTrikeSidebar(_ sender: Any?) {
         mainWindow?.toggleSidebar()
+    }
+
+    /// The page closes the tab shown, or asks for the window to close when none is left.
+    @objc func closeTab(_ sender: Any?) {
+        mainWindow?.send("closeTab", nil)
     }
 
     private static func menu() -> NSMenu {
@@ -68,31 +79,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return item
         }
         add("Trike", [
-            item("Trike 가리기", #selector(NSApplication.hide(_:)), "h"),
-            item("기타 가리기", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
+            item("Hide Trike", #selector(NSApplication.hide(_:)), "h"),
+            item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
             .separator(),
-            item("Trike 종료", #selector(NSApplication.terminate(_:)), "q"),
+            item("Quit Trike", #selector(NSApplication.terminate(_:)), "q"),
         ])
-        add("파일", [
-            item("열기…", #selector(openDocument(_:)), "o"),
+        add("File", [
+            item("Open…", #selector(openDocument(_:)), "o"),
             .separator(),
-            item("창 닫기", #selector(NSWindow.performClose(_:)), "w"),
+            item("Close Tab", #selector(closeTab(_:)), "w"),
+            item("Close Window", #selector(NSWindow.performClose(_:)), "w", [.command, .shift]),
         ])
-        add("편집", [
-            item("실행 취소", Selector(("undo:")), "z"),
-            item("실행 복귀", Selector(("redo:")), "z", [.command, .shift]),
+        add("Edit", [
+            item("Undo", Selector(("undo:")), "z"),
+            item("Redo", Selector(("redo:")), "z", [.command, .shift]),
             .separator(),
-            item("오려두기", #selector(NSText.cut(_:)), "x"),
-            item("복사", #selector(NSText.copy(_:)), "c"),
-            item("붙여넣기", #selector(NSText.paste(_:)), "v"),
-            item("모두 선택", #selector(NSText.selectAll(_:)), "a"),
+            item("Cut", #selector(NSText.cut(_:)), "x"),
+            item("Copy", #selector(NSText.copy(_:)), "c"),
+            item("Paste", #selector(NSText.paste(_:)), "v"),
+            item("Select All", #selector(NSText.selectAll(_:)), "a"),
         ])
-        add("보기", [
-            item("사이드바 보기/가리기", #selector(toggleTrikeSidebar(_:)), "s", [.command, .control]),
+        add("View", [
+            item("Toggle Sidebar", #selector(toggleTrikeSidebar(_:)), "s", [.command, .control]),
         ])
-        add("윈도우", [
-            item("최소화", #selector(NSWindow.performMiniaturize(_:)), "m"),
-            item("확대/축소", #selector(NSWindow.performZoom(_:)), ""),
+        add("Window", [
+            item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
+            item("Zoom", #selector(NSWindow.performZoom(_:)), ""),
         ])
         return main
     }

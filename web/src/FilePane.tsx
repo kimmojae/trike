@@ -14,8 +14,14 @@ function formatSize(bytes: number) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
-/** The card's body for one open item: where it is, then its contents. */
-export function FilePane({ path, view }: { path: string; view: View }) {
+/** The card's body for one file: where it is, then its contents. */
+export function FilePane({ path, root, view, onOpenFile }: {
+  path: string
+  /** The open folder the file is in, if any: the crumbs start there. */
+  root: string | null
+  view: View
+  onOpenFile: (path: string) => void
+}) {
   const [content, setContent] = useState<FileContent | null>(null)
 
   useEffect(() => {
@@ -26,38 +32,46 @@ export function FilePane({ path, view }: { path: string; view: View }) {
     }
   }, [path])
 
-  const parts = path.split('/').filter(Boolean)
-  const crumbs = parts.slice(-4, -1)
+  const inRoot = root !== null && path.startsWith(root + '/')
+  const parts = (inRoot ? path.slice(root.length) : path).split('/').filter(Boolean)
+  const crumbs = inRoot ? parts.slice(0, -1) : parts.slice(-4, -1)
 
   return (
     <>
       <div className={styles.crumbs} title={path}>
-        {parts.length > 4 && <span>… ›</span>}
+        {!inRoot && parts.length > 4 && <span>… ›</span>}
         {crumbs.map((part, i) => (
           <span key={i}>{part} ›</span>
         ))}
         <span className={styles.current}>{parts.at(-1)}</span>
       </div>
-      <div className={styles.body}>{content && <Contents path={path} content={content} view={view} />}</div>
+      <div className={styles.body}>
+        {content && <Contents path={path} content={content} view={view} onOpenFile={onOpenFile} />}
+      </div>
     </>
   )
 }
 
-function Contents({ path, content, view }: { path: string; content: FileContent; view: View }) {
+function Contents({ path, content, view, onOpenFile }: {
+  path: string
+  content: FileContent
+  view: View
+  onOpenFile: (path: string) => void
+}) {
   switch (content.kind) {
     case 'text':
       return isMarkdown(path) && view === 'preview' ? (
-        <MarkdownView path={path} text={content.text} />
+        <MarkdownView path={path} text={content.text} onOpenFile={onOpenFile} />
       ) : (
         <CodeView path={path} text={content.text} />
       )
     case 'folder':
-      return <p className={styles.note}>폴더예요. 파일 트리는 곧 들어와요.</p>
+      return <p className={styles.note}>This is a folder.</p>
     case 'binary':
-      return <p className={styles.note}>텍스트가 아닌 파일이에요 ({formatSize(content.size)}).</p>
+      return <p className={styles.note}>Not a text file ({formatSize(content.size)}).</p>
     case 'tooLarge':
-      return <p className={styles.note}>파일이 너무 커서 보여 주지 않아요 ({formatSize(content.size)}).</p>
+      return <p className={styles.note}>Too large to show ({formatSize(content.size)}).</p>
     case 'missing':
-      return <p className={styles.note}>파일을 읽을 수 없어요. 지워졌거나 옮겨졌을 수 있어요.</p>
+      return <p className={styles.note}>Can’t read this file. It may have been moved or deleted.</p>
   }
 }

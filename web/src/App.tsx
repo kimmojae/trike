@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { call, on, type State } from './bridge'
 import { FilePane, isMarkdown, type View } from './FilePane'
+import { nameOf, Sidebar, type TreeState } from './sidebar/Sidebar'
+import { Tabs } from './Tabs'
+import { Empty } from './Empty'
 import { applyTheme } from './theme'
 import styles from './App.module.css'
-
-const name = (path: string) => path.split('/').filter(Boolean).pop() ?? path
 
 function storedSidebarOpen() {
   try {
@@ -14,11 +15,48 @@ function storedSidebarOpen() {
   }
 }
 
+const emptyTree: TreeState = { expanded: new Set(), tabs: [], preview: null, file: null }
+
+/** `tree` showing `path`: its tab if open, else the preview tab replaced, else a new tab. */
+function show(tree: TreeState, path: string, pin: boolean): TreeState {
+  let { tabs, preview } = tree
+  if (tabs.includes(path)) {
+    if (pin && preview === path) preview = null
+  } else if (preview && !pin) {
+    tabs = tabs.map((tab) => (tab === preview ? path : tab))
+    preview = path
+  } else {
+    const at = tree.file ? tabs.indexOf(tree.file) + 1 : tabs.length
+    tabs = [...tabs.slice(0, at), path, ...tabs.slice(at)]
+    if (!pin) preview = path
+  }
+  return { ...tree, tabs, preview, file: path }
+}
+
+/** `tree` without the tab of `path`; the tab beside it is shown if it was. */
+function close(tree: TreeState, path: string): TreeState {
+  const i = tree.tabs.indexOf(path)
+  const tabs = tree.tabs.filter((tab) => tab !== path)
+  const file = tree.file === path ? (tabs[i] ?? tabs[i - 1] ?? null) : tree.file
+  return { ...tree, tabs, file, preview: tree.preview === path ? null : tree.preview }
+}
+
 export function App() {
-  const [state, setState] = useState<State>({ items: [], selected: null, theme: null, codeFont: null })
+  const [state, setState] = useState<State>({
+    items: [],
+    selected: null,
+    recents: [],
+    home: '',
+    theme: null,
+    codeFont: null,
+  })
+  // Files are being dragged over the window.
+  const [dropHover, setDropHover] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(storedSidebarOpen)
   // Markdown shows rendered or as its source.
   const [view, setView] = useState<View>('preview')
+  // Each open folder keeps its own tree while another item is shown.
+  const [trees, setTrees] = useState<Record<string, TreeState>>({})
 
   useEffect(() => {
     try {
@@ -28,6 +66,7 @@ export function App() {
 
   // ⌃⌘S and View › Hide Sidebar in the menu bar.
   useEffect(() => on('toggleSidebar', () => setSidebarOpen((open) => !open)), [])
+  useEffect(() => on('dropHover', setDropHover), [])
 
   useEffect(() => {
     const show = (next: State) => {
@@ -52,13 +91,75 @@ export function App() {
     else root.removeProperty('--code-font')
   }, [state.codeFont])
 
-  const { items, selected } = state
+  const { items } = state
+
+  const selected = items.find((item) => item.path === state.selected) ?? null
+
+  // An open file's folder takes its place, with the file open in its tree.
+  const showFolder = (path: string) =>
+    call<string | null>('showFolder', path).then((dir) => {
+      if (dir) setTrees((all) => ({ ...all, [dir]: show(all[dir] ?? emptyTree, path, true) }))
+    })
+
+  // ⌘1–⌘9 go to the open items in order; ⌘⇧O shows the folder of an open file.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!event.metaKey || event.altKey || event.ctrlKey) return
+      if (event.shiftKey) {
+        if (event.key.toLowerCase() !== 'o' || selected?.kind !== 'file') return
+        event.preventDefault()
+        showFolder(selected.path)
+        return
+      }
+      const item = items[Number(event.key) - 1]
+      if (!item) return
+      event.preventDefault()
+      call('select', item.path)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+  const root = selected?.kind === 'folder' ? selected.path : null
+  const tree = root ? (trees[root] ?? emptyTree) : null
+  const file = selected?.kind === 'file' ? selected.path : (tree?.file ?? null)
+
+  const updateTree = (change: (tree: TreeState) => TreeState) => {
+    if (root) setTrees((all) => ({ ...all, [root]: change(all[root] ?? emptyTree) }))
+  }
+
+  const toggleFolder = (path: string) =>
+    updateTree((t) => {
+      const expanded = new Set(t.expanded)
+      if (!expanded.delete(path)) expanded.add(path)
+      return { ...t, expanded }
+    })
+
+  // A file inside the shown folder opens in its tree, with the folders above it opened;
+  // anything else becomes an open item of its own.
+  const openFile = (path: string) => {
+    if (!root || !path.startsWith(root + '/')) return void call('openFile', path)
+    updateTree((t) => {
+      const expanded = new Set(t.expanded)
+      for (let i = path.lastIndexOf('/'); i > root.length; i = path.lastIndexOf('/', i - 1)) {
+        expanded.add(path.slice(0, i))
+      }
+      return show({ ...t, expanded }, path, false)
+    })
+  }
+
+  // ⌘W closes the tab shown, and the window once no tab is left.
+  const closeTab = useRef(() => {})
+  closeTab.current = () => {
+    if (tree?.file) updateTree((t) => close(t, t.file!))
+    else call('closeWindow')
+  }
+  useEffect(() => on('closeTab', () => closeTab.current()), [])
 
   return (
     <div className={sidebarOpen ? styles.window : `${styles.window} ${styles.collapsed}`}>
       <button
         className={styles.sidebarToggle}
-        title={sidebarOpen ? '사이드바 가리기 (⌃⌘S)' : '사이드바 보기 (⌃⌘S)'}
+        title={sidebarOpen ? 'Hide Sidebar (⌃⌘S)' : 'Show Sidebar (⌃⌘S)'}
         onClick={() => setSidebarOpen((open) => !open)}
       >
         <SidebarIcon />
@@ -66,39 +167,51 @@ export function App() {
       <aside className={styles.sidebar}>
         {/* The traffic lights sit at the left of this row. */}
         <div className={styles.titlebar} data-drag />
-        <div className={styles.section}>열린 항목</div>
-        <ul className={styles.items}>
-          {items.map((item) => (
-            <li
-              key={item}
-              className={item === selected ? styles.on : undefined}
-              title={item}
-              onClick={() => call('select', item)}
-            >
-              {name(item)}
-            </li>
-          ))}
-        </ul>
+        <Sidebar
+          items={items}
+          selected={selected}
+          home={state.home}
+          tree={tree}
+          onToggle={toggleFolder}
+          onOpen={(path) => updateTree((t) => show(t, path, false))}
+          onPin={(path) => updateTree((t) => show(t, path, true))}
+          onShowFolder={showFolder}
+        />
       </aside>
 
-      <main className={styles.card}>
+      <main className={dropHover ? `${styles.card} ${styles.dropHover}` : styles.card}>
         <header className={styles.cardHeader} data-drag>
-          <span className={styles.title}>{selected ? name(selected) : 'Trike'}</span>
-          {selected && isMarkdown(selected) && (
+          {tree && tree.tabs.length > 0 ? (
+            <Tabs
+              tabs={tree.tabs}
+              active={tree.file}
+              preview={tree.preview}
+              onSelect={(path) => updateTree((t) => ({ ...t, file: path }))}
+              onPin={(path) => updateTree((t) => show(t, path, true))}
+              onClose={(path) => updateTree((t) => close(t, path))}
+            />
+          ) : selected?.kind === 'file' ? (
+            <Tabs tabs={[selected.path]} active={selected.path} preview={null} onSelect={() => {}} onPin={() => {}} />
+          ) : (
+            <span className={styles.title}>{selected ? nameOf(selected.path) : ''}</span>
+          )}
+          {file && isMarkdown(file) && (
             <div className={styles.segmented}>
-              <button className={view === 'preview' ? styles.on : undefined} title="보기" onClick={() => setView('preview')}>
+              <button className={view === 'preview' ? styles.on : undefined} title="Preview" onClick={() => setView('preview')}>
                 <EyeIcon />
               </button>
-              <button className={view === 'source' ? styles.on : undefined} title="원문" onClick={() => setView('source')}>
+              <button className={view === 'source' ? styles.on : undefined} title="Source" onClick={() => setView('source')}>
                 <CodeIcon />
               </button>
             </div>
           )}
         </header>
-        {selected ? (
-          <FilePane key={selected} path={selected} view={view} />
+        {file ? (
+          <FilePane key={file} path={file} root={root} view={view} onOpenFile={openFile} />
+        ) : selected ? (
+          <p className={styles.empty}>Pick a file in the sidebar.</p>
         ) : (
-          <p className={styles.empty}>열린 항목이 없어요. ⌘O로 파일이나 폴더를 열어요.</p>
+          <Empty recents={state.recents} home={state.home} />
         )}
       </main>
     </div>

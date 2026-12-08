@@ -55,7 +55,7 @@ Mac 전용이에요. Swift 껍데기 위에 화면 전부를 웹으로 그려요
   - 웹이 못 하는 일: 파일 읽기, `git`과 `rex` 실행, 테마 읽기, 단일 인스턴스, CLI, Finder 열기, 메뉴와 단축키
   - 브라우저 모드: 네이티브 WKWebView를 하나 더 만들어 카드 자리에 얹어요. 자리는 웹이 알려 줘요.
   - 리소스와 로컬 파일은 `trike://` 스킴으로 내줘요.
-- **웹 UI** (`web/`, Vue 3 + Vite + TypeScript): 사이드바, 트리, 탭, 카드, 코드, Markdown, diff, ⌘P. 빌드 결과는 `Sources/Trike/Resources/Web`으로 가요.
+- **웹 UI** (`web/`, React + Vite + TypeScript): 사이드바, 트리, 탭, 카드, 코드, Markdown, diff, ⌘P. 빌드 결과는 `Sources/Trike/Resources/Web`으로 가요.
 - **테마**: Swift가 `themes.json`의 `cssVariables`를 그대로 웹에 넘기면 `:root`에 넣어요. 창 배경처럼 네이티브로 칠하는 곳만 Swift가 같은 값을 읽어요.
 - **개발**: `TRIKE_DEV_URL`을 주고 띄우면 앱이 Vite dev 서버를 불러와서, 웹을 고치면 바로 반영돼요.
 - **단일 인스턴스**: `.app` 번들이라 LaunchServices가 하나만 띄워요. `trike` CLI는 `open -b dev.kimmojae.trike`로 경로를 넘기고, 앱은 `application(_:open:)`에서 받아요.

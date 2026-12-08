@@ -44,6 +44,11 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
 
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "trike")
         webView.navigationDelegate = self
+        webView.onDropFiles = { [weak self] urls in
+            urls.forEach { self?.state.open($0) }
+            NSApp.activate()
+        }
+        webView.onDropHover = { [weak self] hover in self?.send("dropHover", hover) }
         state.onChange = { [weak self] in self?.send("state", self?.snapshot) }
         appearanceObservation = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.refreshTheme() }
@@ -77,7 +82,7 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         send("toggleSidebar", nil)
     }
 
-    private func send(_ type: String, _ payload: Any?) {
+    func send(_ type: String, _ payload: Any?) {
         guard pageReady else { return }
         webView.callAsyncJavaScript("window.trike.emit(type, payload)",
                                     arguments: ["type": type, "payload": payload ?? NSNull()],
@@ -119,6 +124,23 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
             return (content.json, nil)
         case "select":
             if let path = args as? String { state.select(path) }
+            return (nil, nil)
+        case "listFolder":
+            guard let path = args as? String else { return (nil, "listFolder needs a path") }
+            return (await Task.detached { FolderReader.list(path) }.value.map(\.json), nil)
+        case "gitStatus":
+            guard let path = args as? String else { return (nil, "gitStatus needs a path") }
+            return (await Task.detached { Git.status(at: URL(filePath: path)) }.value, nil)
+        case "showFolder":
+            // An open file's folder takes its place; the page then shows the file in its tree.
+            guard let path = args as? String else { return (nil, "showFolder needs a path") }
+            return (state.showFolder(of: path)?.path, nil)
+        case "closeWindow":
+            window.performClose(nil)
+            return (nil, nil)
+        case "openPanel":
+            let only = args as? String
+            (NSApp.delegate as? AppDelegate)?.openPanel(files: only != "folder", folders: only != "file")
             return (nil, nil)
         case "openFile":
             // A link in a document to another file beside it.

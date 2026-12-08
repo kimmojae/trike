@@ -1,0 +1,119 @@
+/* TreeRow in the Doop design. */
+.scroller {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 8px 8px;
+}
+
+.row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  padding: 0 8px 0 6px;
+  border-radius: 5px;
+  font-size: 13px;
+  color: rgb(var(--super-text));
+  white-space: nowrap;
+}
+
+.row:hover {
+  background: var(--super-hover);
+}
+
+.row.selected {
+  background: var(--super-accent-dim);
+}
+
+.chevron {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  color: rgb(var(--super-text-tertiary));
+}
+
+.chevron svg {
+  width: 12px;
+  height: 12px;
+}
+
+.chevron svg.open {
+  transform: rotate(90deg);
+}
+
+.hidden {
+  visibility: hidden;
+}
+
+.icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0 6px 0 2px;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The git letter at the right: M, U, D, or a dot for a folder with changes inside. */
+.git {
+  flex: none;
+  min-width: 12px;
+  font: 600 10px/1 var(--code-font, ui-monospace), ui-monospace, monospace;
+  text-align: right;
+}
+
+.row[data-git='modified'] .name,
+.row[data-git='modified'] .git {
+  color: rgb(var(--super-warning));
+}
+
+.row[data-git='modified'] .git::after {
+  content: 'M';
+}
+
+.row[data-git='added'] .name,
+.row[data-git='added'] .git {
+  color: rgb(var(--super-success));
+}
+
+.row[data-git='added'] .git::after {
+  content: 'U';
+}
+
+.row[data-git='deleted'] .name,
+.row[data-git='deleted'] .git {
+  color: rgb(var(--super-danger));
+}
+
+.row[data-git='deleted'] .name {
+  text-decoration: line-through;
+}
+
+.row[data-git='deleted'] .git::after {
+  content: 'D';
+}
+
+.row[data-git='ignored'] .name {
+  color: rgb(var(--super-text-tertiary));
+}
+
+.row[data-git='contains'] .git::after {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 3px;
+  border-radius: 50%;
+  background: rgb(var(--super-warning));
+}

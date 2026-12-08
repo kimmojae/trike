@@ -31,6 +31,41 @@ final class TrikeWebView: WKWebView {
         }
     }
 
+    // MARK: Files dropped on the window
+
+    /// Files and folders dropped anywhere on the window open as items.
+    var onDropFiles: (([URL]) -> Void)?
+    /// True while files are dragged over the window, so the page can show it takes them.
+    var onDropHover: ((Bool) -> Void)?
+
+    private func fileURLs(_ info: NSDraggingInfo) -> [URL] {
+        info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
+            as? [URL] ?? []
+    }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        guard !fileURLs(sender).isEmpty else { return super.draggingEntered(sender) }
+        onDropHover?(true)
+        return .copy
+    }
+
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        fileURLs(sender).isEmpty ? super.draggingUpdated(sender) : .copy
+    }
+
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) {
+        onDropHover?(false)
+        super.draggingExited(sender)
+    }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        let urls = fileURLs(sender)
+        guard !urls.isEmpty else { return super.performDragOperation(sender) }
+        onDropHover?(false)
+        onDropFiles?(urls)
+        return true
+    }
+
     /// Does what System Settings › Desktop & Dock says a title bar double-click does.
     private func titleBarDoubleClick() {
         switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {

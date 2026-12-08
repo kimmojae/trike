@@ -6,7 +6,11 @@ import { renderMarkdown } from './render'
 import styles from './MarkdownView.module.css'
 
 /** A Markdown document rendered, with its table of contents on the right. */
-export function MarkdownView({ path, text }: { path: string; text: string }) {
+export function MarkdownView({ path, text, onOpenFile }: {
+  path: string
+  text: string
+  onOpenFile: (path: string) => void
+}) {
   const { html, headings } = useMemo(() => renderMarkdown(text, path), [text, path])
   const scroller = useRef<HTMLDivElement>(null)
   const article = useRef<HTMLElement>(null)
@@ -57,7 +61,7 @@ export function MarkdownView({ path, text }: { path: string; text: string }) {
     if (href.startsWith('#')) return scrollTo(decodeURIComponent(href.slice(1)))
     if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return void call('openURL', href)
     const dir = path.slice(0, path.lastIndexOf('/')).split('/').map(encodeURIComponent).join('/')
-    call('openFile', decodeURIComponent(new URL(href, `file://${dir}/`).pathname))
+    onOpenFile(decodeURIComponent(new URL(href, `file://${dir}/`).pathname))
   }
 
   const top = Math.min(...headings.map((h) => h.level))
@@ -71,7 +75,7 @@ export function MarkdownView({ path, text }: { path: string; text: string }) {
         </div>
         {toc.length > 1 && (
           <nav className={styles.toc}>
-            <div className={styles.tocTitle}>목차</div>
+            <div className={styles.tocTitle}>Contents</div>
             {toc.map((h) => (
               <button
                 key={h.id}

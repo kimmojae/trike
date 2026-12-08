@@ -1,0 +1,150 @@
+/* A start page in the manner of Grok Build's: one column in the middle of the card. */
+.empty {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  justify-content: center;
+  padding: 0 24px;
+}
+
+.column {
+  width: min(400px, 100%);
+  margin: auto 0;
+  padding: 48px 0 72px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 28px;
+}
+
+.brand img {
+  width: 36px;
+  height: 36px;
+}
+
+.brand h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 30px;
+}
+
+.action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid rgb(var(--super-border) / 0.7);
+  border-radius: 6px;
+  background: var(--super-control);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  color: rgb(var(--super-text));
+}
+
+.action svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Hovered, a card turns light, as in Grok Build. */
+.action:hover {
+  border-color: transparent;
+  background: rgb(var(--super-text) / 0.85);
+  color: rgb(var(--super-pane));
+}
+
+.recentsHeader {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: rgb(var(--super-text-tertiary));
+}
+
+.recentsHeader button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+}
+
+.recentsHeader button:hover {
+  color: rgb(var(--super-text-secondary));
+}
+
+.recent {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+}
+
+.name {
+  flex: none;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  color: rgb(var(--super-text-secondary));
+}
+
+.path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  font-size: 12px;
+  color: rgb(var(--super-text-tertiary));
+}
+
+.recent:hover .name {
+  color: rgb(var(--super-text));
+}
+
+.recent:hover .path {
+  color: rgb(var(--super-text-secondary));
+}
+
+.hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 24px;
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  color: rgb(var(--super-text-tertiary));
+}
+
+.hint code {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgb(var(--super-raised));
+  font: 11px var(--code-font, ui-monospace), ui-monospace, monospace;
+  color: rgb(var(--super-text-secondary));
+  user-select: text;
+}

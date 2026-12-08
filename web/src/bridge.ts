@@ -4,9 +4,21 @@
 
 export type Theme = { id: string; name: string; appearance: string; css: Record<string, string> }
 
+/** Something opened in the window: a folder (a repo when it has a branch) or a single file. */
+export type Item = { path: string; kind: 'folder' | 'file'; branch: string | null }
+
+/** One entry of a folder, from `listFolder`. */
+export type Entry = { name: string; path: string; dir: boolean }
+
+/** Changed and ignored paths of a repo by absolute path, from `gitStatus`. */
+export type GitStatus = Record<string, 'modified' | 'added' | 'deleted' | 'ignored'>
+
 export type State = {
-  items: string[]
+  items: Item[]
   selected: string | null
+  /** The system's recent items that still exist, newest first. */
+  recents: Omit<Item, 'branch'>[]
+  home: string
   theme: Theme | null
   /** Rex's terminal font family. */
   codeFont: string | null
@@ -20,6 +32,8 @@ type Events = {
   state: State
   theme: Theme | null
   toggleSidebar: null
+  closeTab: null
+  dropHover: boolean
 }
 
 type Handler<T> = (payload: T) => void
@@ -57,9 +71,16 @@ export const inShell = !!window.webkit?.messageHandlers.trike
 async function standIn(name: string): Promise<unknown> {
   switch (name) {
     case 'hello':
-      return { items: ['/example/App.tsx'], selected: '/example/App.tsx', theme: null, codeFont: null } satisfies State
+      return {
+        items: [{ path: '/example/App.tsx', kind: 'file', branch: null }],
+        selected: '/example/App.tsx',
+        recents: [],
+        home: '/example',
+        theme: null,
+        codeFont: null,
+      } satisfies State
     case 'readFile':
-      return { kind: 'text', size: 0, text: "import { useState } from 'react'\n\n// 브라우저에서 띄운 예시예요.\nexport function Counter() {\n  const [n, setN] = useState(0)\n  return <button onClick={() => setN(n + 1)}>{n}</button>\n}\n" } satisfies FileContent
+      return { kind: 'text', size: 0, text: "import { useState } from 'react'\n\n// A sample shown in a plain browser.\nexport function Counter() {\n  const [n, setN] = useState(0)\n  return <button onClick={() => setN(n + 1)}>{n}</button>\n}\n" } satisfies FileContent
     default:
       return null
   }

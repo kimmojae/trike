@@ -1,0 +1,117 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useVirtualizer } from '@tanstack/react-virtual'
+import { call, type Entry, type GitStatus } from '../bridge'
+import { iconFor } from './icons'
+import styles from './Tree.module.css'
+
+type Git = 'modified' | 'added' | 'deleted' | 'ignored' | 'contains'
+type Row = { entry: Entry; depth: number; git: Git | null }
+
+const ROW = 24
+
+/** The file tree of the folder at `root`. Folders are read when they are first opened. */
+export function Tree({ root, expanded, selected, onToggle, onOpen, onPin }: {
+  root: string
+  expanded: Set<string>
+  selected: string | null
+  onToggle: (path: string) => void
+  /** A single click: the file opens in the preview tab. */
+  onOpen: (path: string) => void
+  /** A double click: the file keeps its tab. */
+  onPin: (path: string) => void
+}) {
+  const [children, setChildren] = useState(() => new Map<string, Entry[]>())
+  const [status, setStatus] = useState<GitStatus>({})
+  const scroller = useRef<HTMLDivElement>(null)
+
+  // Read the folders that are open but not read yet.
+  useEffect(() => {
+    const missing = [root, ...expanded].filter((path) => !children.has(path))
+    if (!missing.length) return
+    let live = true
+    Promise.all(missing.map((path) => call<Entry[]>('listFolder', path).then((list) => [path, list ?? []] as const)))
+      .then((lists) => live && setChildren((prev) => new Map([...prev, ...lists])))
+    return () => {
+      live = false
+    }
+  }, [root, expanded, children])
+
+  // Coming back to the window, read what is shown again: files may have changed meanwhile.
+  const shown = useRef(children)
+  shown.current = children
+  useEffect(() => {
+    const readStatus = () => call<GitStatus>('gitStatus', root).then((s) => setStatus(s ?? {}))
+    const refresh = () => {
+      readStatus()
+      const paths = [...shown.current.keys()]
+      Promise.all(paths.map((path) => call<Entry[]>('listFolder', path).then((list) => [path, list ?? []] as const)))
+        .then((lists) => setChildren(new Map(lists)))
+    }
+    readStatus()
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [root])
+
+  // Folders holding a changed file, so a closed folder still shows that something changed.
+  const changedFolders = useMemo(() => {
+    const set = new Set<string>()
+    for (const [path, state] of Object.entries(status)) {
+      if (state === 'ignored') continue
+      for (let i = path.lastIndexOf('/'); i > 0; i = path.lastIndexOf('/', i - 1)) set.add(path.slice(0, i))
+    }
+    return set
+  }, [status])
+
+  const rows = useMemo(() => {
+    const out: Row[] = []
+    const walk = (dir: string, depth: number, ignored: boolean) => {
+      for (const entry of children.get(dir) ?? []) {
+        const own = ignored ? 'ignored' : status[entry.path]
+        const git = own ?? (entry.dir && changedFolders.has(entry.path) ? 'contains' : null)
+        out.push({ entry, depth, git })
+        if (entry.dir && expanded.has(entry.path)) walk(entry.path, depth + 1, own === 'ignored')
+      }
+    }
+    walk(root, 0, false)
+    return out
+  }, [root, children, expanded, status, changedFolders])
+
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scroller.current,
+    estimateSize: () => ROW,
+    overscan: 12,
+  })
+
+  return (
+    <div className={styles.scroller} ref={scroller}>
+      <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
+        {virtualizer.getVirtualItems().map((item) => {
+          const { entry, depth, git } = rows[item.index]
+          const open = entry.dir && expanded.has(entry.path)
+          return (
+            <div
+              key={entry.path}
+              className={entry.path === selected ? `${styles.row} ${styles.selected}` : styles.row}
+              data-git={git ?? undefined}
+              style={{ transform: `translateY(${item.start}px)` }}
+              title={entry.path}
+              onClick={() => (entry.dir ? onToggle(entry.path) : onOpen(entry.path))}
+              onDoubleClick={() => !entry.dir && onPin(entry.path)}
+            >
+              <span style={{ width: depth * 16, flex: 'none' }} />
+              <span className={entry.dir ? styles.chevron : `${styles.chevron} ${styles.hidden}`}>
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className={open ? styles.open : undefined}>
+                  <path d="M6 4l4 4-4 4" />
+                </svg>
+              </span>
+              <img className={styles.icon} src={iconFor(entry.name, entry.dir)} alt="" />
+              <span className={styles.name}>{entry.name}</span>
+              <span className={styles.git} />
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
