@@ -1,0 +1,98 @@
+.window {
+  display: flex;
+  height: 100%;
+}
+
+.sidebar {
+  width: 240px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.titlebar {
+  height: 40px;
+  flex: none;
+}
+
+.section {
+  padding: 4px 16px 6px;
+  font-size: 11px;
+  color: rgb(var(--super-text-tertiary));
+}
+
+.items {
+  list-style: none;
+  margin: 0;
+  padding: 0 8px;
+}
+
+.items li {
+  padding: 5px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.items li:hover {
+  background: var(--super-hover);
+}
+
+.items li.on {
+  background: var(--super-selected);
+}
+
+.card {
+  flex: 1;
+  min-width: 0;
+  margin: 6px 6px 6px 0;
+  display: flex;
+  flex-direction: column;
+  background: rgb(var(--super-pane));
+  border: 1px solid rgb(var(--super-border));
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.cardHeader {
+  height: 34px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  border-bottom: 1px solid rgb(var(--super-border));
+}
+
+.title {
+  font-weight: 600;
+}
+
+.cardBody {
+  padding: 16px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.path {
+  margin: 0 0 16px;
+  font-family: ui-monospace, Menlo, monospace;
+}
+
+.muted {
+  margin: 0 0 16px;
+  color: rgb(var(--super-text-secondary));
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0;
+  color: rgb(var(--super-text-secondary));
+}
+
+.facts dd {
+  margin: 0;
+  color: rgb(var(--super-text));
+}

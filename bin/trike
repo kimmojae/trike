@@ -1,0 +1,7 @@
+#!/bin/sh
+# trike [path ...] — opens paths in Trike (the current folder when none). LaunchServices
+# keeps one Trike running, so the paths go to the window that is already up.
+if [ "$#" -eq 0 ]; then
+  set -- .
+fi
+exec open -b dev.kimmojae.trike "$@"

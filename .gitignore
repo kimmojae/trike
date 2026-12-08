@@ -1,0 +1,6 @@
+.DS_Store
+.build/
+.swiftpm/
+build/
+web/node_modules/
+Sources/Trike/Resources/Web/

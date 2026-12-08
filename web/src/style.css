@@ -1,0 +1,24 @@
+/* Rex theme variables come from Swift (themes.json `cssVariables`). Plain ones such as
+   --super-sidebar hold "R G B", so they go through rgb(); the others are whole colours. */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: rgb(var(--super-sidebar));
+  color: rgb(var(--super-text));
+  font: 13px/1.4 -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+  overflow: hidden;
+}

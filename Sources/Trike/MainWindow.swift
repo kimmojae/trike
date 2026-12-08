@@ -1,0 +1,101 @@
+import AppKit
+import WebKit
+
+/// The one window: a web view over the whole window, under a transparent title bar, so the
+/// page draws the sidebar and the card and the traffic lights float over the sidebar.
+@MainActor
+final class MainWindow: NSObject, WKScriptMessageHandlerWithReply {
+    let window: NSWindow
+    private let webView: TrikeWebView
+    private let state: AppState
+    private var theme: RexTheme?
+    /// Events go out only after the page said hello; until then it reads the state itself.
+    private var pageReady = false
+    private var appearanceObservation: NSKeyValueObservation?
+
+    init(state: AppState) {
+        self.state = state
+
+        let config = WKWebViewConfiguration()
+        config.setURLSchemeHandler(WebSchemeHandler(), forURLScheme: WebSchemeHandler.scheme)
+        webView = TrikeWebView(frame: .zero, configuration: config)
+        webView.isInspectable = true
+        // Let the window colour show until the page paints, instead of a white flash.
+        webView.setValue(false, forKey: "drawsBackground")
+
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                          backing: .buffered, defer: false)
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.title = "Trike"
+        window.minSize = NSSize(width: 640, height: 400)
+        window.isReleasedWhenClosed = false
+        window.contentView = webView
+        window.setFrameAutosaveName("Trike")
+        if !window.setFrameUsingName("Trike") { window.center() }
+
+        super.init()
+
+        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "trike")
+        state.onChange = { [weak self] in self?.send("state", self?.snapshot) }
+        appearanceObservation = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
+            MainActor.assumeIsolated { self?.refreshTheme() }
+        }
+        refreshTheme()
+        load()
+    }
+
+    private var snapshot: [String: Any] { state.snapshot(theme: theme) }
+
+    /// `TRIKE_DEV_URL` (the Vite dev server) while developing, the built page otherwise.
+    private func load() {
+        if let dev = ProcessInfo.processInfo.environment["TRIKE_DEV_URL"], let url = URL(string: dev) {
+            webView.load(URLRequest(url: url))
+        } else {
+            webView.load(URLRequest(url: WebSchemeHandler.indexURL))
+        }
+    }
+
+    /// Reads Rex's theme for the current appearance again and passes it on when it changed.
+    func refreshTheme() {
+        let dark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let next = RexThemes.current(dark: dark)
+        window.backgroundColor = next?.sidebar ?? .windowBackgroundColor
+        guard next != theme else { return }
+        theme = next
+        send("theme", next?.json)
+    }
+
+    private func send(_ type: String, _ payload: Any?) {
+        guard pageReady else { return }
+        webView.callAsyncJavaScript("window.trike.emit(type, payload)",
+                                    arguments: ["type": type, "payload": payload ?? NSNull()],
+                                    in: nil, in: .page)
+    }
+
+    // MARK: Calls from the page (`call(name, args)` in web/src/bridge.ts)
+
+    func userContentController(_ controller: WKUserContentController,
+                               didReceive message: WKScriptMessage) async -> (Any?, String?) {
+        guard let body = message.body as? [String: Any], let name = body["name"] as? String else {
+            return (nil, "bad message")
+        }
+        let args = body["args"]
+        switch name {
+        case "hello":
+            pageReady = true
+            return (snapshot, nil)
+        case "ping":
+            return ("pong", nil)
+        case "select":
+            if let path = args as? String { state.select(path) }
+            return (nil, nil)
+        case "dragRegions":
+            webView.setDragRegions(args as? [String: Any] ?? [:])
+            return (nil, nil)
+        default:
+            return (nil, "unknown call: \(name)")
+        }
+    }
+}
