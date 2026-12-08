@@ -62,6 +62,10 @@ type Events = {
   quickOpen: null
   /** Paths that changed under an open item (FSEvents, a moment after they settle). */
   fsChanged: { item: string; paths: string[] }
+  /** Edit › Find (⌘F), Find Next (⌘G), Find Previous (⇧⌘G). */
+  find: 'open' | 'next' | 'previous'
+  /** Edit › Find in Folder (⌘⇧F). */
+  findInFolder: null
 }
 
 type Handler<T> = (payload: T) => void

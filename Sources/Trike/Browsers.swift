@@ -49,6 +49,17 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
         emit(key)
     }
 
+    /// Selects the next (or previous) match of `text` in the page of `key`, wrapping around;
+    /// false when there is none.
+    func find(key: String, text: String, caseSensitive: Bool, backwards: Bool) async -> Bool {
+        guard let view = views[key] else { return false }
+        let config = WKFindConfiguration()
+        config.caseSensitive = caseSensitive
+        config.backwards = backwards
+        config.wraps = true
+        return (try? await view.find(text, configuration: config).matchFound) ?? false
+    }
+
     private func load(_ view: WKWebView, _ key: String, _ url: URL) {
         errors[key] = nil
         requested[key] = url

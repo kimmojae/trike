@@ -24,13 +24,13 @@ export const tilde = (path: string, home: string) => (path.startsWith(home + '/'
 const parentOf = (path: string) => path.slice(0, path.lastIndexOf('/')) || '/'
 
 /** Everything open in the window, Rex-session style, then the picked folder's tree. */
-export function Sidebar({ items, selected, home, tree, changes, onToggle, onOpen, onPin, onShowFolder }: {
+export function Sidebar({ items, selected, home, tree, panel, onToggle, onOpen, onPin, onShowFolder }: {
   items: Item[]
   selected: Item | null
   home: string
   tree: TreeState | null
-  /** The changed files, shown in place of the tree in changes mode. */
-  changes: ReactNode
+  /** Shown in place of the tree: the changed files in changes mode, or ⌘⇧F's search. */
+  panel: ReactNode
   onToggle: (path: string) => void
   onOpen: (path: string) => void
   onPin: (path: string) => void
@@ -100,7 +100,7 @@ export function Sidebar({ items, selected, home, tree, changes, onToggle, onOpen
               </span>
             )}
           </div>
-          {changes ?? (
+          {panel ?? (
             <Tree
               key={selected.path}
               root={selected.path}

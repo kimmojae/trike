@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { parsePatchFiles, registerCustomTheme, type CodeViewItem, type FileDiffMetadata } from '@pierre/diffs'
-import { CodeView, type CodeViewHandle } from '@pierre/diffs/react'
-import { call, type Changes, type FileContent } from '../bridge'
+import { CodeView, useSearchState, type CodeViewHandle, type SearchSession } from '@pierre/diffs/react'
+import { call, on, type Changes, type FileContent } from '../bridge'
+import { FindBar, initialQuery, rememberQuery } from '../find/FindBar'
 import { rexTheme } from '../code/rexTheme'
 import styles from './DiffView.module.css'
 
@@ -68,6 +69,8 @@ export function DiffView({ changes, diffStyle, light, target }: {
       diffIndicators: 'classic' as const,
       hunkSeparators: 'line-info' as const,
       unsafeCSS: css,
+      // ⌘F comes from the menu, as everywhere else in the app.
+      searchOptions: { disableShortcuts: true },
       stickyHeaders: true,
       layout,
       overflow: 'scroll' as const,
@@ -91,5 +94,47 @@ export function DiffView({ changes, diffStyle, light, target }: {
     if (target) view.current?.scrollTo({ type: 'item', id: target.path, align: 'start' })
   }, [target])
 
-  return <CodeView ref={view} className={styles.view} items={items} options={options} />
+  // ⌘F searches every file's lines, the ones scrolled out of sight too.
+  useEffect(
+    () =>
+      on('find', (action) => {
+        const v = view.current
+        if (!v) return
+        if (action === 'open') {
+          // An open bar keeps its query; a new one starts from the selection or the last query.
+          v.openSearch({ mode: 'find', scope: 'all', query: v.isSearchOpen() ? undefined : initialQuery().text })
+        } else if (v.isSearchOpen()) v.navigateSearch(action)
+      }),
+    [],
+  )
+
+  return (
+    <CodeView
+      ref={view}
+      className={styles.view}
+      items={items}
+      options={options}
+      renderSearchPanel={(session, inputRef) => <DiffFind session={session} inputRef={inputRef} />}
+    />
+  )
+}
+
+/** The library's search, shown with the app's own find bar. */
+function DiffFind({ session, inputRef }: { session: SearchSession; inputRef: (node: HTMLInputElement | null) => void }) {
+  const state = useSearchState(session)
+  const query = { text: state.text, caseSensitive: state.caseSensitive, wholeWord: state.wholeWord, regex: state.regex }
+  return (
+    <FindBar
+      query={query}
+      result={{ count: state.matchCount, current: state.currentMatchIndex, searching: state.searching }}
+      onQuery={(patch) => {
+        rememberQuery({ ...query, ...patch })
+        session.setState(patch)
+      }}
+      onNavigate={(direction) => session.navigate(direction)}
+      onClose={() => session.close()}
+      inputRef={inputRef}
+      panelRef={(element) => session.panelRef(element)}
+    />
+  )
 }

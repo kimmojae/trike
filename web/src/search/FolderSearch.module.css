@@ -1,0 +1,184 @@
+/* ⌘⇧F in the sidebar, laid out as the change list and the tree are. */
+.search {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.field {
+  flex: none;
+  height: 30px;
+  margin: 2px 8px 0;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 0 3px 0 8px;
+  border: 1px solid rgb(var(--super-border));
+  border-radius: 6px;
+  background: rgb(var(--super-pane));
+}
+
+.field:focus-within {
+  border-color: var(--super-accent);
+}
+
+.field input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: rgb(var(--super-text));
+  caret-color: var(--super-accent);
+  user-select: text;
+}
+
+.field input::placeholder {
+  color: rgb(var(--super-text-tertiary));
+}
+
+.field button,
+.summary button {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: rgb(var(--super-text-tertiary));
+}
+
+.field button svg,
+.summary button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.field button:hover,
+.summary button:hover {
+  background: var(--super-hover);
+  color: rgb(var(--super-text));
+}
+
+.field button.on {
+  background: var(--super-selected);
+  color: rgb(var(--super-text));
+}
+
+.summary {
+  flex: none;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px 0 18px;
+  font-size: 11px;
+  color: rgb(var(--super-text-tertiary));
+}
+
+.results {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 8px 8px;
+}
+
+.file,
+.line {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  color: rgb(var(--super-text));
+}
+
+.file {
+  height: 26px;
+  gap: 6px;
+  padding: 0 8px 0 2px;
+}
+
+.file:hover,
+.line:hover {
+  background: var(--super-hover);
+}
+
+.chevron {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: rgb(var(--super-text-tertiary));
+  transition: transform 0.1s ease;
+}
+
+.chevron.open {
+  transform: rotate(90deg);
+}
+
+.icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.name {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dir {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  color: rgb(var(--super-text-tertiary));
+}
+
+.count {
+  flex: none;
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: 8px;
+  background: var(--super-selected);
+  font-size: 10px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--super-text-secondary));
+}
+
+.line {
+  height: 22px;
+  padding: 0 8px 0 42px;
+  font-size: 12px;
+  color: rgb(var(--super-text-secondary));
+}
+
+.line.picked {
+  background: var(--super-accent-dim);
+}
+
+.text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.text mark {
+  border-radius: 2px;
+  background: rgb(var(--super-warning) / 0.3);
+  color: rgb(var(--super-text));
+}

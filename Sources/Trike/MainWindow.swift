@@ -14,6 +14,7 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
     /// Events go out only after the page said hello; until then it reads the state itself.
     private var pageReady = false
     private var appearanceObservation: NSKeyValueObservation?
+    private var search: Task<Search.Result, Never>?
 
     init(state: AppState) {
         self.state = state
@@ -173,6 +174,23 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
             else { return (nil, "browserGo needs a key and an action") }
             browsers.go(key: key, action: action, url: a["url"] as? String)
             return (nil, nil)
+        case "searchFolder":
+            guard let a = args as? [String: Any], let folder = a["folder"] as? String, let text = a["text"] as? String
+            else { return (nil, "searchFolder needs a folder and the text") }
+            let query = Search.Query(text: text, caseSensitive: a["caseSensitive"] as? Bool ?? false,
+                                     wholeWord: a["wholeWord"] as? Bool ?? false, regex: a["regex"] as? Bool ?? false)
+            // A newer query stops the one before it.
+            search?.cancel()
+            let task = Task.detached { Search.run(in: folder, query) }
+            search = task
+            let result = await task.value
+            return (task.isCancelled ? nil : result.json, nil)
+        case "findInPage":
+            guard let a = args as? [String: Any], let key = a["key"] as? String, let text = a["text"] as? String
+            else { return (nil, "findInPage needs a key and the text") }
+            let found = await browsers.find(key: key, text: text, caseSensitive: a["caseSensitive"] as? Bool ?? false,
+                                            backwards: a["backwards"] as? Bool ?? false)
+            return (found, nil)
         case "gitChanges":
             guard let path = args as? String else { return (nil, "gitChanges needs a path") }
             return (await Task.detached { Git.changes(at: URL(filePath: path)) }.value?.json, nil)

@@ -99,6 +99,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mainWindow?.send("quickOpen", nil)
     }
 
+    /// ⌘F, ⌘G, ⇧⌘G: the view shown finds in its own text.
+    @objc func find(_ sender: Any?) { mainWindow?.send("find", "open") }
+    @objc func findNext(_ sender: Any?) { mainWindow?.send("find", "next") }
+    @objc func findPrevious(_ sender: Any?) { mainWindow?.send("find", "previous") }
+    /// ⌘⇧F: the sidebar searches the folder shown.
+    @objc func findInFolder(_ sender: Any?) { mainWindow?.send("findInFolder", nil) }
+
     /// The page closes the tab shown, or asks for the window to close when none is left.
     @objc func closeTab(_ sender: Any?) {
         mainWindow?.send("closeTab", nil)
@@ -141,6 +148,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item("Copy", #selector(NSText.copy(_:)), "c"),
             item("Paste", #selector(NSText.paste(_:)), "v"),
             item("Select All", #selector(NSText.selectAll(_:)), "a"),
+            .separator(),
+            item("Find…", #selector(find(_:)), "f"),
+            item("Find Next", #selector(findNext(_:)), "g"),
+            item("Find Previous", #selector(findPrevious(_:)), "g", [.command, .shift]),
+            item("Find in Folder…", #selector(findInFolder(_:)), "f", [.command, .shift]),
         ])
         add("View", [
             item("Toggle Sidebar", #selector(toggleTrikeSidebar(_:)), "s", [.command, .control]),

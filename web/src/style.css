@@ -44,3 +44,12 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background-color: rgb(var(--super-scrollbar-hover));
 }
+
+/* ⌘F's matches (web/src/find/domFind.ts), the current one stronger. */
+::highlight(find) {
+  background-color: rgb(var(--super-warning) / 0.25);
+}
+
+::highlight(find-current) {
+  background-color: rgb(var(--super-warning) / 0.6);
+}

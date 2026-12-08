@@ -34,7 +34,7 @@ export function CodeView({ path, text }: { path: string; text: string }) {
     }
   }, [code, path])
 
-  if (!colored && !showPlain) return <div className={styles.code} />
+  if (!colored && !showPlain) return <div className={styles.code} data-find />
 
   const blocks = []
   for (let start = 0; start < lines.length; start += BLOCK) {
@@ -47,7 +47,7 @@ export function CodeView({ path, text }: { path: string; text: string }) {
       />,
     )
   }
-  return <div className={styles.code}>{blocks}</div>
+  return <div className={styles.code} data-find>{blocks}</div>
 }
 
 const Block = memo(function Block({ start, lines, tokens }: { start: number; lines: string[]; tokens: Token[][] | null }) {
@@ -55,7 +55,7 @@ const Block = memo(function Block({ start, lines, tokens }: { start: number; lin
     <div className={styles.block} style={{ containIntrinsicBlockSize: `${lines.length * 20}px` }}>
       {lines.map((line, i) => (
         <div className={styles.line} key={i}>
-          <span className={styles.number}>{start + i + 1}</span>
+          <span className={styles.number} data-find-skip>{start + i + 1}</span>
           <span className={styles.text}>{tokens?.[i] ? tokens[i].map(renderToken) : line}</span>
         </div>
       ))}

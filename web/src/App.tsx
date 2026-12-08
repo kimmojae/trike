@@ -21,6 +21,8 @@ import type { DiffStyle } from './changes/DiffView'
 import { useChanges } from './changes/useChanges'
 import { BrowserBar, BrowserPage } from './browser/Browser'
 import { useBrowser } from './browser/useBrowser'
+import { FolderSearch } from './search/FolderSearch'
+import type { FindQuery } from './find/FindBar'
 import { applyTheme } from './theme'
 import styles from './App.module.css'
 
@@ -99,6 +101,10 @@ export function App() {
   const [diffStyle, setDiffStyle] = useState<DiffStyle>('split')
   // The changed file picked in the list, to scroll the diff to.
   const [diffTarget, setDiffTarget] = useState<{ path: string } | null>(null)
+  // ⌘⇧F's search shows in the sidebar in place of the tree; the number brings the caret back.
+  const [searching, setSearching] = useState(0)
+  // A line picked in its results: the file opens with ⌘F's bar at that match.
+  const [findAt, setFindAt] = useState<{ path: string; query: FindQuery; index: number } | null>(null)
 
   useEffect(() => {
     try {
@@ -131,6 +137,7 @@ export function App() {
   useEffect(() => on('toggleSidebar', () => setSidebarOpen((open) => !open)), [])
   useEffect(() => on('dropHover', setDropHover), [])
   useEffect(() => on('quickOpen', () => setPaletteOpen(true)), [])
+  useEffect(() => on('findInFolder', () => setSearching((n) => n + 1)), [])
 
   useEffect(() => {
     const show = (next: State) => {
@@ -264,8 +271,20 @@ export function App() {
           selected={selected}
           home={state.home}
           tree={tree}
-          changes={
-            mode === 'changes' && changes ? (
+          panel={
+            searching && root ? (
+              <FolderSearch
+                key={root}
+                root={root}
+                focus={searching}
+                onOpen={(path, query, index) => {
+                  setMode('files')
+                  openFile(path)
+                  setFindAt({ path, query, index })
+                }}
+                onClose={() => setSearching(0)}
+              />
+            ) : mode === 'changes' && changes ? (
               <ChangeList
                 files={changes.files}
                 top={changes.top}
@@ -396,7 +415,15 @@ export function App() {
             <p className={styles.empty}>No changes against HEAD.</p>
           ))
         ) : file ? (
-          <FilePane key={file} path={file} root={root} view={view} covered={paletteOpen} onOpenFile={openFile} />
+          <FilePane
+            key={file}
+            path={file}
+            root={root}
+            view={view}
+            covered={paletteOpen}
+            findAt={findAt?.path === file ? findAt : null}
+            onOpenFile={openFile}
+          />
         ) : selected ? (
           <p className={styles.empty}>Pick a file in the sidebar.</p>
         ) : (

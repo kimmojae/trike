@@ -1,5 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { call, on, type FileContent } from './bridge'
+import { FindBar, type FindQuery } from './find/FindBar'
+import { useDomFind } from './find/domFind'
+import { useFind, useNativeFind } from './find/useFind'
 import { CodeView } from './code/CodeView'
 import { MarkdownView } from './markdown/MarkdownView'
 import { HtmlPreview } from './HtmlPreview'
@@ -19,16 +22,28 @@ function formatSize(bytes: number) {
 }
 
 /** The card's body for one file: where it is, then its contents. */
-export function FilePane({ path, root, view, covered, onOpenFile }: {
+export function FilePane({ path, root, view, covered, findAt, onOpenFile }: {
   path: string
   /** The open folder the file is in, if any: the crumbs start there. */
   root: string | null
   view: View
   /** Something lies over the card (⌘P), so a rendered HTML page steps aside. */
   covered: boolean
+  /** Open ⌘F's bar at this match: a line picked in ⌘⇧F's results. */
+  findAt: { query: FindQuery; index: number } | null
   onOpenFile: (path: string) => void
 }) {
   const [content, setContent] = useState<FileContent | null>(null)
+  const body = useRef<HTMLDivElement>(null)
+  const html = isHtml(path) && view === 'preview'
+
+  // ⌘F finds in the text shown, or asks the native web view of a rendered HTML file.
+  let navigate = (_: 'next' | 'previous') => {}
+  const find = useFind((direction) => navigate(direction), findAt)
+  const inText = useDomFind(body, html ? null : find.query)
+  const inPage = useNativeFind(`file:${path}`, html ? find.query : null)
+  const finder = html ? inPage : inText
+  navigate = finder.navigate
 
   // Read again when the file changes on disk, as editors do.
   useEffect(() => {
@@ -55,12 +70,26 @@ export function FilePane({ path, root, view, covered, onOpenFile }: {
         ))}
         <span className={styles.current}>{parts.at(-1)}</span>
       </div>
-      <div className={styles.body}>
-        {isHtml(path) && view === 'preview' ? (
-          <HtmlPreview path={path} readAccess={root ?? path.slice(0, path.lastIndexOf('/'))} covered={covered} />
-        ) : (
-          content && <Contents path={path} content={content} view={view} onOpenFile={onOpenFile} />
+      <div className={styles.stage}>
+        {find.query && (
+          <FindBar
+            query={find.query}
+            result={finder.result}
+            focus={find.focus}
+            onQuery={find.update}
+            onNavigate={finder.navigate}
+            onClose={find.close}
+            textOnly={html}
+            inline={html}
+          />
         )}
+        <div className={styles.body} ref={body}>
+          {html ? (
+            <HtmlPreview path={path} readAccess={root ?? path.slice(0, path.lastIndexOf('/'))} covered={covered} />
+          ) : (
+            content && <Contents path={path} content={content} view={view} onOpenFile={onOpenFile} />
+          )}
+        </div>
       </div>
     </>
   )

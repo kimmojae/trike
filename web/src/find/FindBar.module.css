@@ -1,0 +1,98 @@
+/* ⌘F's bar, floating at the top right of the content as in VS Code. */
+.bar {
+  position: absolute;
+  top: 6px;
+  right: 18px;
+  z-index: 5;
+  width: min(420px, calc(100% - 36px));
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px 0 10px;
+  border: 1px solid rgb(var(--super-border));
+  border-radius: 8px;
+  background: rgb(var(--super-raised));
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+  font-size: 12px;
+  color: rgb(var(--super-text-secondary));
+}
+
+/* Over a native web view nothing can float; the bar takes a row above it. */
+.inline {
+  position: static;
+  width: auto;
+  flex: none;
+  margin: 4px 12px 8px;
+  box-shadow: none;
+}
+
+.bar input {
+  flex: 1;
+  min-width: 60px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: rgb(var(--super-text));
+  caret-color: var(--super-accent);
+  user-select: text;
+}
+
+.bar input::placeholder {
+  color: rgb(var(--super-text-tertiary));
+}
+
+.bar input.none {
+  color: rgb(var(--super-danger));
+}
+
+.options,
+.buttons {
+  flex: none;
+  display: flex;
+  gap: 1px;
+}
+
+.count {
+  flex: none;
+  min-width: 64px;
+  padding: 0 4px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: rgb(var(--super-text-tertiary));
+}
+
+.bar button {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: rgb(var(--super-text-tertiary));
+}
+
+.bar button svg {
+  width: 15px;
+  height: 15px;
+}
+
+.bar button:hover:not(:disabled) {
+  background: var(--super-hover);
+  color: rgb(var(--super-text));
+}
+
+.bar button:disabled {
+  opacity: 0.4;
+}
+
+.bar button.on {
+  background: var(--super-selected);
+  color: rgb(var(--super-text));
+}

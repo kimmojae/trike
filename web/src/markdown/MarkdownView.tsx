@@ -71,7 +71,7 @@ export function MarkdownView({ path, text, onOpenFile }: {
     <div className={styles.root}>
       <div className={styles.view}>
         <div className={styles.scroller} ref={scroller}>
-          <article className={styles.article} ref={article} onClick={onClick} />
+          <article className={styles.article} ref={article} onClick={onClick} data-find />
         </div>
         {toc.length > 1 && (
           <nav className={styles.toc}>
