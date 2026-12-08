@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { call, on, type State } from './bridge'
 import { FilePane, isMarkdown, type View } from './FilePane'
 import { nameOf, Sidebar, type TreeState } from './sidebar/Sidebar'
 import { Tabs } from './Tabs'
 import { Empty } from './Empty'
+import { ChangeList, Stat } from './changes/ChangeList'
+import type { DiffStyle } from './changes/DiffView'
+import { useChanges } from './changes/useChanges'
 import { applyTheme } from './theme'
 import styles from './App.module.css'
 
@@ -57,6 +60,11 @@ export function App() {
   const [view, setView] = useState<View>('preview')
   // Each open folder keeps its own tree while another item is shown.
   const [trees, setTrees] = useState<Record<string, TreeState>>({})
+  // Each repo shows its files or its changes against HEAD.
+  const [modes, setModes] = useState<Record<string, Mode>>({})
+  const [diffStyle, setDiffStyle] = useState<DiffStyle>('split')
+  // The changed file picked in the list, to scroll the diff to.
+  const [diffTarget, setDiffTarget] = useState<{ path: string } | null>(null)
 
   useEffect(() => {
     try {
@@ -122,6 +130,11 @@ export function App() {
   const root = selected?.kind === 'folder' ? selected.path : null
   const tree = root ? (trees[root] ?? emptyTree) : null
   const file = selected?.kind === 'file' ? selected.path : (tree?.file ?? null)
+  const repo = root && selected?.branch ? root : null
+  const changes = useChanges(repo)
+  const mode: Mode = repo ? (modes[repo] ?? 'files') : 'files'
+  const setMode = (next: Mode) => repo && setModes((all) => ({ ...all, [repo]: next }))
+  useEffect(() => setDiffTarget(null), [repo])
 
   const updateTree = (change: (tree: TreeState) => TreeState) => {
     if (root) setTrees((all) => ({ ...all, [root]: change(all[root] ?? emptyTree) }))
@@ -172,6 +185,16 @@ export function App() {
           selected={selected}
           home={state.home}
           tree={tree}
+          changes={
+            mode === 'changes' && changes ? (
+              <ChangeList
+                files={changes.files}
+                top={changes.top}
+                selected={diffTarget?.path ?? null}
+                onSelect={(path) => setDiffTarget({ path })}
+              />
+            ) : null
+          }
           onToggle={toggleFolder}
           onOpen={(path) => updateTree((t) => show(t, path, false))}
           onPin={(path) => updateTree((t) => show(t, path, true))}
@@ -181,7 +204,17 @@ export function App() {
 
       <main className={dropHover ? `${styles.card} ${styles.dropHover}` : styles.card}>
         <header className={styles.cardHeader} data-drag>
-          {tree && tree.tabs.length > 0 ? (
+          {mode === 'changes' ? (
+            <span className={styles.title}>
+              {changes ? `${changes.files.length} ${changes.files.length === 1 ? 'change' : 'changes'}` : ''}
+              {changes && (
+                <Stat
+                  added={changes.files.reduce((n, f) => n + f.added, 0)}
+                  removed={changes.files.reduce((n, f) => n + f.removed, 0)}
+                />
+              )}
+            </span>
+          ) : tree && tree.tabs.length > 0 ? (
             <Tabs
               tabs={tree.tabs}
               active={tree.file}
@@ -195,18 +228,58 @@ export function App() {
           ) : (
             <span className={styles.title}>{selected ? nameOf(selected.path) : ''}</span>
           )}
-          {file && isMarkdown(file) && (
-            <div className={styles.segmented}>
-              <button className={view === 'preview' ? styles.on : undefined} title="Preview" onClick={() => setView('preview')}>
-                <EyeIcon />
-              </button>
-              <button className={view === 'source' ? styles.on : undefined} title="Source" onClick={() => setView('source')}>
-                <CodeIcon />
-              </button>
-            </div>
-          )}
+          <div className={styles.actions}>
+            {mode === 'files' && file && isMarkdown(file) && (
+              <div className={styles.segmented}>
+                <button className={view === 'preview' ? styles.on : undefined} title="Preview" onClick={() => setView('preview')}>
+                  <EyeIcon />
+                </button>
+                <button className={view === 'source' ? styles.on : undefined} title="Source" onClick={() => setView('source')}>
+                  <CodeIcon />
+                </button>
+              </div>
+            )}
+            {mode === 'changes' && (
+              <div className={styles.segmented}>
+                <button className={diffStyle === 'split' ? styles.on : undefined} title="Side by Side" onClick={() => setDiffStyle('split')}>
+                  <SplitIcon />
+                </button>
+                <button className={diffStyle === 'unified' ? styles.on : undefined} title="Inline" onClick={() => setDiffStyle('unified')}>
+                  <UnifiedIcon />
+                </button>
+              </div>
+            )}
+            {repo && (
+              <>
+                <span className={styles.separator} />
+                <div className={styles.segmented}>
+                  <button className={mode === 'files' ? styles.on : undefined} title="Files" onClick={() => setMode('files')}>
+                    <FileIcon />
+                  </button>
+                  <button className={mode === 'changes' ? styles.on : undefined} title="Changes" onClick={() => setMode('changes')}>
+                    <BranchIcon />
+                    {!!changes?.files.length && <b className={styles.badge}>{changes.files.length}</b>}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </header>
-        {file ? (
+        {mode === 'changes' ? (
+          changes &&
+          (changes.files.length ? (
+            <Suspense>
+              <DiffView
+                changes={changes}
+                diffStyle={diffStyle}
+                light={state.theme?.appearance === 'light'}
+                target={diffTarget}
+              />
+            </Suspense>
+          ) : (
+            <p className={styles.empty}>No changes against HEAD.</p>
+          ))
+        ) : file ? (
           <FilePane key={file} path={file} root={root} view={view} onOpenFile={openFile} />
         ) : selected ? (
           <p className={styles.empty}>Pick a file in the sidebar.</p>
@@ -215,6 +288,49 @@ export function App() {
         )}
       </main>
     </div>
+  )
+}
+
+type Mode = 'files' | 'changes'
+
+// The diff renderer is large; it loads the first time a repo's changes are shown.
+const DiffView = lazy(() => import('./changes/DiffView').then((m) => ({ default: m.DiffView })))
+
+function FileIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
+      <path d="M4 1.5h5l3.5 3.5v9a.5.5 0 0 1-.5.5H4a.5.5 0 0 1-.5-.5V2a.5.5 0 0 1 .5-.5z" />
+      <path d="M9 1.5V5h3.5" />
+    </svg>
+  )
+}
+
+function BranchIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
+      <circle cx="4.5" cy="3.5" r="1.5" />
+      <circle cx="4.5" cy="12.5" r="1.5" />
+      <circle cx="11.5" cy="5.5" r="1.5" />
+      <path d="M4.5 5v6M11.5 7c0 2.5-7 1.5-7 4" />
+    </svg>
+  )
+}
+
+function SplitIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
+      <rect x="2" y="2.5" width="12" height="11" rx="2" />
+      <path d="M8 2.5v11" />
+    </svg>
+  )
+}
+
+function UnifiedIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
+      <rect x="2" y="2.5" width="12" height="11" rx="2" />
+      <path d="M2 8h12" />
+    </svg>
   )
 }
 

@@ -1,0 +1,28 @@
+/* @pierre/diffs draws in a shadow root; its CSS variables carry the Rex theme in. */
+.view {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  --diffs-font-family: var(--code-font, ui-monospace), ui-monospace, Menlo, monospace;
+  --diffs-header-font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  --diffs-font-size: 12px;
+  --diffs-line-height: 20px;
+  /* No padding above and below each file's lines: the headers' borders part the files. */
+  --diffs-gap-block: 0px;
+  /* Folded lines and their expand buttons as one quiet strip. */
+  --diffs-bg-separator-override: rgb(var(--super-bg));
+  /* The side of a split diff with no lines facing added or removed ones, faintly shaded as
+     on GitHub, number column included. */
+  --empty-side: rgb(var(--super-bg) / 0.55);
+  --diffs-bg-context-gutter-override: var(--empty-side);
+  /* The first file's top border sits on the card header's. */
+  margin-top: -1px;
+  --diffs-dark-bg: rgb(var(--super-pane));
+  --diffs-light-bg: rgb(var(--super-pane));
+  --diffs-dark: var(--super-tt-fg);
+  --diffs-light: var(--super-tt-fg);
+  --diffs-addition-color-override: rgb(var(--super-success));
+  --diffs-deletion-color-override: rgb(var(--super-danger));
+  --diffs-modified-color-override: rgb(var(--super-warning));
+  user-select: text;
+}

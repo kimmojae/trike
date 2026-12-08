@@ -86,11 +86,44 @@
   font-weight: 600;
 }
 
-/* Rendered or source, for Markdown: two icon buttons at the right of the header. */
-.segmented {
+.title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The controls at the right of the header: the view of the file or diff, then the mode. */
+.actions {
   margin-left: auto;
   display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.separator {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: rgb(var(--super-border));
+}
+
+.segmented {
+  display: flex;
   gap: 2px;
+}
+
+/* The number of changes beside the Changes icon, so the icon stays whole. */
+.segmented button:has(.badge) {
+  width: auto;
+  display: flex;
+  gap: 4px;
+  padding: 0 7px 0 6px;
+}
+
+.badge {
+  font: 600 11px/1 -apple-system, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--super-warning));
 }
 
 .segmented button {

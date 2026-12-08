@@ -13,6 +13,12 @@ export type Entry = { name: string; path: string; dir: boolean }
 /** Changed and ignored paths of a repo by absolute path, from `gitStatus`. */
 export type GitStatus = Record<string, 'modified' | 'added' | 'deleted' | 'ignored'>
 
+/** One changed file against HEAD, from `gitChanges`. */
+export type Change = { path: string; status: 'modified' | 'added' | 'deleted' | 'renamed'; added: number; removed: number }
+
+/** What changed in a repo against HEAD: the files and one patch of them, paths relative to `top`. */
+export type Changes = { top: string; files: Change[]; patch: string }
+
 export type State = {
   items: Item[]
   selected: string | null

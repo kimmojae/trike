@@ -1,0 +1,127 @@
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 8px 8px;
+}
+
+.none {
+  margin: 0;
+  padding: 8px 18px;
+  color: rgb(var(--super-text-tertiary));
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 8px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: rgb(var(--super-text-tertiary));
+}
+
+.row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: rgb(var(--super-text));
+  white-space: nowrap;
+}
+
+.row:hover {
+  background: var(--super-hover);
+}
+
+.row.selected {
+  background: var(--super-accent-dim);
+}
+
+.icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.name {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dir {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  color: rgb(var(--super-text-tertiary));
+}
+
+.stat {
+  display: flex;
+  gap: 4px;
+  font: 400 11px/1 var(--code-font, ui-monospace), ui-monospace, monospace;
+}
+
+.added {
+  color: rgb(var(--super-success));
+}
+
+.removed {
+  color: rgb(var(--super-danger));
+}
+
+/* The status letter at the right, as in the tree. */
+.letter {
+  flex: none;
+  width: 12px;
+  font: 600 10px/1 var(--code-font, ui-monospace), ui-monospace, monospace;
+  text-align: right;
+}
+
+.row[data-status='modified'] .letter {
+  color: rgb(var(--super-warning));
+}
+
+.row[data-status='modified'] .letter::after {
+  content: 'M';
+}
+
+.row[data-status='added'] .letter {
+  color: rgb(var(--super-success));
+}
+
+.row[data-status='added'] .letter::after {
+  content: 'A';
+}
+
+.row[data-status='renamed'] .letter {
+  color: rgb(var(--super-info));
+}
+
+.row[data-status='renamed'] .letter::after {
+  content: 'R';
+}
+
+.row[data-status='deleted'] .letter {
+  color: rgb(var(--super-danger));
+}
+
+.row[data-status='deleted'] .letter::after {
+  content: 'D';
+}
+
+.row[data-status='deleted'] .name {
+  text-decoration: line-through;
+  color: rgb(var(--super-text-secondary));
+}

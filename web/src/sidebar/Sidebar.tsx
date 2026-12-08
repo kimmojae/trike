@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { call, type Item } from '../bridge'
 import { iconFor } from './icons'
 import { Tree } from './Tree'
@@ -20,11 +21,13 @@ export const tilde = (path: string, home: string) => (path.startsWith(home + '/'
 const parentOf = (path: string) => path.slice(0, path.lastIndexOf('/')) || '/'
 
 /** Everything open in the window, Rex-session style, then the picked folder's tree. */
-export function Sidebar({ items, selected, home, tree, onToggle, onOpen, onPin, onShowFolder }: {
+export function Sidebar({ items, selected, home, tree, changes, onToggle, onOpen, onPin, onShowFolder }: {
   items: Item[]
   selected: Item | null
   home: string
   tree: TreeState | null
+  /** The changed files, shown in place of the tree in changes mode. */
+  changes: ReactNode
   onToggle: (path: string) => void
   onOpen: (path: string) => void
   onPin: (path: string) => void
@@ -97,15 +100,17 @@ export function Sidebar({ items, selected, home, tree, onToggle, onOpen, onPin, 
               </span>
             )}
           </div>
-          <Tree
-            key={selected.path}
-            root={selected.path}
-            expanded={tree.expanded}
-            selected={tree.file}
-            onToggle={onToggle}
-            onOpen={onOpen}
-            onPin={onPin}
-          />
+          {changes ?? (
+            <Tree
+              key={selected.path}
+              root={selected.path}
+              expanded={tree.expanded}
+              selected={tree.file}
+              onToggle={onToggle}
+              onOpen={onOpen}
+              onPin={onPin}
+            />
+          )}
         </>
       )}
     </>

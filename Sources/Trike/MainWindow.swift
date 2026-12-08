@@ -131,6 +131,12 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         case "gitStatus":
             guard let path = args as? String else { return (nil, "gitStatus needs a path") }
             return (await Task.detached { Git.status(at: URL(filePath: path)) }.value, nil)
+        case "gitChanges":
+            guard let path = args as? String else { return (nil, "gitChanges needs a path") }
+            return (await Task.detached { Git.changes(at: URL(filePath: path)) }.value?.json, nil)
+        case "gitHeadContents":
+            guard let path = args as? String else { return (nil, "gitHeadContents needs a path") }
+            return (await Task.detached { Git.headContents(of: path) }.value, nil)
         case "showFolder":
             // An open file's folder takes its place; the page then shows the file in its tree.
             guard let path = args as? String else { return (nil, "showFolder needs a path") }
