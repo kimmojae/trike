@@ -8,6 +8,7 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
     let window: NSWindow
     private let webView: TrikeWebView
     private let browsers: Browsers
+    private let watcher = FolderWatcher()
     private let state: AppState
     private var theme: RexTheme?
     /// Events go out only after the page said hello; until then it reads the state itself.
@@ -52,7 +53,16 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         }
         webView.onDropHover = { [weak self] hover in self?.send("dropHover", hover) }
         browsers.onState = { [weak self] state in self?.send("browser", state) }
-        state.onChange = { [weak self] in self?.send("state", self?.snapshot) }
+        state.onChange = { [weak self] in
+            self?.send("state", self?.snapshot)
+            self?.watchItems()
+        }
+        watcher.onChange = { [weak self] item, paths in
+            self?.send("fsChanged", ["item": item, "paths": paths])
+            // A branch switched in the terminal shows at once.
+            if paths.contains(where: { $0.hasSuffix("/.git/HEAD") }) { self?.state.refreshBranches() }
+        }
+        watchItems()
         appearanceObservation = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.refreshTheme() }
         }
@@ -61,6 +71,12 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
     }
 
     private var snapshot: [String: Any] { state.snapshot(theme: theme) }
+
+    private func watchItems() {
+        watcher.watch(state.items.map { item in
+            (item.url.path, item.isFolder ? item.url.path : item.url.deletingLastPathComponent().path)
+        })
+    }
 
     /// `TRIKE_DEV_URL` (the Vite dev server) while developing, the built page otherwise.
     private let pageURL = ProcessInfo.processInfo.environment["TRIKE_DEV_URL"].flatMap(URL.init(string:))

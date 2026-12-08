@@ -56,6 +56,8 @@ type Events = {
   dropHover: boolean
   browser: BrowserState
   quickOpen: null
+  /** Paths that changed under an open item (FSEvents, a moment after they settle). */
+  fsChanged: { item: string; paths: string[] }
 }
 
 type Handler<T> = (payload: T) => void

@@ -108,12 +108,18 @@
   color: rgb(var(--super-text-tertiary));
 }
 
-.row[data-git='contains'] .git::after {
+/* Folders show a dot, not a letter, as in VS Code: in the colour of their own state (a new
+   folder) or of the changes inside them. */
+.row[data-git='contains'] .git {
+  color: rgb(var(--super-warning));
+}
+
+.row[data-dir][data-git]:not([data-git='ignored']) .git::after {
   content: '';
   display: inline-block;
   width: 6px;
   height: 6px;
   margin-right: 3px;
   border-radius: 50%;
-  background: rgb(var(--super-warning));
+  background: currentColor;
 }

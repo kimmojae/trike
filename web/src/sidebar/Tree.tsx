@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { call, type Entry, type GitStatus } from '../bridge'
+import { call, on, type Entry, type GitStatus } from '../bridge'
 import { iconFor } from './icons'
 import styles from './Tree.module.css'
 
@@ -36,20 +36,26 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin }: {
     }
   }, [root, expanded, children])
 
-  // Coming back to the window, read what is shown again: files may have changed meanwhile.
+  // When files change under the folder, read again the folders they are in (those shown)
+  // and git's view of them.
   const shown = useRef(children)
   shown.current = children
   useEffect(() => {
     const readStatus = () => call<GitStatus>('gitStatus', root).then((s) => setStatus(s ?? {}))
-    const refresh = () => {
-      readStatus()
-      const paths = [...shown.current.keys()]
-      Promise.all(paths.map((path) => call<Entry[]>('listFolder', path).then((list) => [path, list ?? []] as const)))
-        .then((lists) => setChildren(new Map(lists)))
-    }
     readStatus()
-    window.addEventListener('focus', refresh)
-    return () => window.removeEventListener('focus', refresh)
+    return on('fsChanged', ({ item, paths }) => {
+      if (item !== root) return
+      readStatus()
+      const folders = new Set<string>()
+      for (const path of paths) {
+        const parent = path.slice(0, path.lastIndexOf('/'))
+        if (shown.current.has(parent)) folders.add(parent)
+        if (shown.current.has(path)) folders.add(path)
+      }
+      if (!folders.size) return
+      Promise.all([...folders].map((path) => call<Entry[]>('listFolder', path).then((list) => [path, list ?? []] as const)))
+        .then((lists) => setChildren((prev) => new Map([...prev, ...lists])))
+    })
   }, [root])
 
   // Folders holding a changed file, so a closed folder still shows that something changed.
@@ -94,6 +100,7 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin }: {
               key={entry.path}
               className={entry.path === selected ? `${styles.row} ${styles.selected}` : styles.row}
               data-git={git ?? undefined}
+              data-dir={entry.dir || undefined}
               style={{ transform: `translateY(${item.start}px)` }}
               title={entry.path}
               onClick={() => (entry.dir ? onToggle(entry.path) : onOpen(entry.path))}

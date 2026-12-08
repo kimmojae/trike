@@ -103,7 +103,7 @@ Doop 캔버스 `trike`: http://localhost:4300/c/aVycC0JSby (MCP `doop`, canvas i
   - `rex block call -b <id> process`: 전경 프로세스, cwd, 조상 프로세스
   - `rex block call -b <id> ports`: 열린 포트
   - `pwd`, `program_status` 액션도 있어요.
-- **Rex 단축키**: `~/.config/rex/init.lua`에 `open_rex_viewer` 액션(⌘⇧E)이 있어요. 지금 패널의 cwd를 뷰어로 넘겨요. Trike가 나오면 이 액션을 `trike`를 부르도록 바꿔요.
+- **Rex 단축키**: `~/.config/rex/init.lua`의 `open_in_trike` 액션(⌘⇧E, ⌃Space→V)이 지금 패널의 cwd를 `open -b dev.kimmojae.trike <cwd>`로 Trike에 넘겨요. 예전 `open_rex_viewer` 액션은 지웠어요(2026-12-08). Rex 앱은 건드리지 않고 사용자 설정 파일만 써요.
 - **원칙**: Rex가 Trike를 부르고, Trike는 Rex를 계속 지켜보지 않아요. 앱이 앞으로 올 때 한 번씩 물어봐요.
 
 ## 예전 코드 (참고용)

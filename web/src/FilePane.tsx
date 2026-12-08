@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { call, type FileContent } from './bridge'
+import { call, on, type FileContent } from './bridge'
 import { CodeView } from './code/CodeView'
 import { MarkdownView } from './markdown/MarkdownView'
 import styles from './FilePane.module.css'
@@ -24,11 +24,15 @@ export function FilePane({ path, root, view, onOpenFile }: {
 }) {
   const [content, setContent] = useState<FileContent | null>(null)
 
+  // Read again when the file changes on disk, as editors do.
   useEffect(() => {
     let current = true
-    call<FileContent>('readFile', path).then((c) => current && setContent(c))
+    const read = () => call<FileContent>('readFile', path).then((c) => current && setContent(c))
+    read()
+    const off = on('fsChanged', ({ paths }) => paths.includes(path) && read())
     return () => {
       current = false
+      off()
     }
   }, [path])
 

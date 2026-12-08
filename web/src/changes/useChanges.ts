@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { call, type Changes } from '../bridge'
+import { call, on, type Changes } from '../bridge'
 
-/** The changes of the repo at `root`, read again whenever the window comes back to the front. */
+/** The changes of the repo at `root`, read again whenever files under it change. */
 export function useChanges(root: string | null): Changes | null {
   const [changes, setChanges] = useState<Changes | null>(null)
 
@@ -11,10 +11,10 @@ export function useChanges(root: string | null): Changes | null {
     let live = true
     const read = () => call<Changes | null>('gitChanges', root).then((c) => live && setChanges(c))
     read()
-    window.addEventListener('focus', read)
+    const off = on('fsChanged', ({ item }) => item === root && read())
     return () => {
       live = false
-      window.removeEventListener('focus', read)
+      off()
     }
   }, [root])
 
