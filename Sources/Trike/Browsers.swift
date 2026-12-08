@@ -10,6 +10,7 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
     private var views: [String: WKWebView] = [:]
     private var errors: [String: String] = [:]
     private var requested: [String: URL] = [:]
+    private var readAccess: [String: URL] = [:]
     private var observations: [NSKeyValueObservation] = []
     /// Tells the page where a folder's browser is: its address, title, history and errors.
     var onState: ((_ state: [String: Any]) -> Void)?
@@ -19,13 +20,15 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 
     /// Shows the browser of `key` in `rect` (page coordinates), loading `url` when it has
-    /// none yet or when asked to.
-    func show(key: String, rect: CGRect, url: String?) {
+    /// none yet. A file on disk (an HTML file shown rendered) may read the files under
+    /// `readAccess`, so its stylesheets, scripts and images load.
+    func show(key: String, rect: CGRect, url: URL?, readAccess: URL? = nil) {
         let view = views[key] ?? make(key)
         for (other, otherView) in views where other != key { otherView.isHidden = true }
         place(view, rect)
         view.isHidden = false
-        if let url, let target = URL(string: url), view.url == nil { load(view, key, target) }
+        if let readAccess { self.readAccess[key] = readAccess }
+        if let url, view.url == nil { load(view, key, url) }
     }
 
     func hide() {
@@ -49,7 +52,11 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
     private func load(_ view: WKWebView, _ key: String, _ url: URL) {
         errors[key] = nil
         requested[key] = url
-        view.load(URLRequest(url: url))
+        if url.isFileURL {
+            view.loadFileURL(url, allowingReadAccessTo: readAccess[key] ?? url.deletingLastPathComponent())
+        } else {
+            view.load(URLRequest(url: url))
+        }
     }
 
     /// Page coordinates start at the top left; the host may count from the bottom.

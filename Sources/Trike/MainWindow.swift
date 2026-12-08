@@ -160,7 +160,10 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
             guard let a = args as? [String: Any], let key = a["key"] as? String,
                   let r = a["rect"] as? [String: Double] else { return (nil, "browserShow needs a key and a rect") }
             let rect = CGRect(x: r["x"] ?? 0, y: r["y"] ?? 0, width: r["width"] ?? 0, height: r["height"] ?? 0)
-            browsers.show(key: key, rect: rect, url: a["url"] as? String)
+            // A web address, or a file on disk with the folder it may read from.
+            let url = (a["file"] as? String).map { URL(filePath: $0) } ?? (a["url"] as? String).flatMap(URL.init(string:))
+            let readAccess = (a["readAccess"] as? String).map { URL(filePath: $0, directoryHint: .isDirectory) }
+            browsers.show(key: key, rect: rect, url: url, readAccess: readAccess)
             return (nil, nil)
         case "browserHide":
             browsers.hide()

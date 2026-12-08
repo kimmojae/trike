@@ -3,6 +3,7 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import { call, on, type Entry, type GitStatus } from '../bridge'
 import { iconFor } from './icons'
 import styles from './Tree.module.css'
+import { ChevronRight } from 'lucide-react'
 
 type Git = 'modified' | 'added' | 'deleted' | 'ignored' | 'contains'
 type Row = { entry: Entry; depth: number; git: Git | null }
@@ -108,9 +109,7 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin }: {
             >
               <span style={{ width: depth * 16, flex: 'none' }} />
               <span className={entry.dir ? styles.chevron : `${styles.chevron} ${styles.hidden}`}>
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className={open ? styles.open : undefined}>
-                  <path d="M6 4l4 4-4 4" />
-                </svg>
+                <ChevronRight size={12} className={open ? styles.open : undefined} />
               </span>
               <img className={styles.icon} src={iconFor(entry.name, entry.dir)} alt="" />
               <span className={styles.name}>{entry.name}</span>

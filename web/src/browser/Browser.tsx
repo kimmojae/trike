@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { call, type BrowserState, type DevPort } from '../bridge'
 import { toURL } from './useBrowser'
 import styles from './Browser.module.css'
+import { ChevronLeft, ChevronRight, Globe, RotateCw } from 'lucide-react'
 
 type Go = (action: 'back' | 'forward' | 'reload' | 'load', url?: string) => void
 
@@ -35,25 +36,16 @@ export function BrowserBar({ state, ports, go }: { state: BrowserState | null; p
   return (
     <div className={styles.bar}>
       <button className={styles.button} title="Back" disabled={!state?.canGoBack} onClick={() => go('back')}>
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M10 3.5L5.5 8l4.5 4.5" />
-        </svg>
+        <ChevronLeft size={15} />
       </button>
       <button className={styles.button} title="Forward" disabled={!state?.canGoForward} onClick={() => go('forward')}>
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M6 3.5L10.5 8 6 12.5" />
-        </svg>
+        <ChevronRight size={15} />
       </button>
       <button className={styles.button} title="Reload" disabled={!state} onClick={() => go('reload')}>
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v3h-3" />
-        </svg>
+        <RotateCw size={14} />
       </button>
       <form className={styles.address} onSubmit={submit}>
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.2">
-          <circle cx="8" cy="8" r="6" />
-          <path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12" />
-        </svg>
+        <Globe size={13} />
         <input
           value={text}
           placeholder="localhost:3000"

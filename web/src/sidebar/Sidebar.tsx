@@ -3,6 +3,7 @@ import { call, type Item } from '../bridge'
 import { iconFor } from './icons'
 import { Tree } from './Tree'
 import styles from './Sidebar.module.css'
+import { GitBranch, Plus } from 'lucide-react'
 
 export const nameOf = (path: string) => path.split('/').filter(Boolean).pop() ?? path
 
@@ -42,9 +43,7 @@ export function Sidebar({ items, selected, home, tree, changes, onToggle, onOpen
         <span>Open</span>
         {items.length ? (
           <button className={styles.add} title="Open… (⌘O)" onClick={() => call('openPanel')}>
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
-              <path d="M8 3.5v9M3.5 8h9" />
-            </svg>
+            <Plus size={13} />
           </button>
         ) : (
           <span className={styles.none}>None</span>
@@ -60,7 +59,6 @@ export function Sidebar({ items, selected, home, tree, changes, onToggle, onOpen
           >
             <span className={styles.itemIcon}>
               <img src={iconFor(item.kind === 'folder' ? '' : nameOf(item.path), item.kind === 'folder')} alt="" />
-              {item.branch && <BranchBadge />}
             </span>
             <span className={styles.itemName}>{nameOf(item.path)}</span>
             {i < 9 && <span className={styles.key}>⌘{i + 1}</span>}
@@ -87,18 +85,14 @@ export function Sidebar({ items, selected, home, tree, changes, onToggle, onOpen
       {selected?.kind === 'folder' && tree && (
         <>
           <div className={styles.divider} />
-          <div className={styles.chip} title={selected.path}>
-            <img src={iconFor('', true)} alt="" />
-            <span className={styles.chipName}>{nameOf(selected.path)}</span>
+          {/* The tree's title, as VS Code's explorer and v0 have it, with the branch checked
+              out at the right (it follows checkouts made anywhere). ⌘← folds the tree. */}
+          <div className={styles.treeHeader} title={selected.path}>
+            <span className={styles.treeName}>{nameOf(selected.path)}</span>
             {selected.branch && (
               <span className={styles.branch}>
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
-                  <circle cx="5" cy="4" r="1.5" />
-                  <circle cx="5" cy="12" r="1.5" />
-                  <circle cx="11" cy="5" r="1.5" />
-                  <path d="M5 5.5v5M11 6.5c0 2.5-6 1.5-6 4" />
-                </svg>
-                {selected.branch}
+                <GitBranch size={10} strokeWidth={1.25} />
+                <span>{selected.branch}</span>
               </span>
             )}
           </div>
@@ -116,15 +110,5 @@ export function Sidebar({ items, selected, home, tree, changes, onToggle, onOpen
         </>
       )}
     </>
-  )
-}
-
-/** The small branch mark on a repo's folder icon. */
-function BranchBadge() {
-  return (
-    <svg className={styles.badge} viewBox="0 0 10 10">
-      <circle cx="5" cy="5" r="5" />
-      <path d="M3.5 2.5v5M3.5 6.5c0-1.6 3-1 3-3" fill="none" />
-    </svg>
   )
 }

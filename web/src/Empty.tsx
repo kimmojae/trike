@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { call, type Item } from './bridge'
 import { nameOf, tilde } from './sidebar/Sidebar'
 import styles from './Empty.module.css'
+import { File, Folder } from 'lucide-react'
 
 const RECENTS = 5
 
@@ -20,16 +21,11 @@ export function Empty({ recents, home }: { recents: Omit<Item, 'branch'>[]; home
 
         <div className={styles.actions}>
           <button className={styles.action} onClick={() => call('openPanel', 'folder')}>
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.1">
-              <path d="M1.5 4.5a1 1 0 0 1 1-1h3.6l1.4 1.5h6a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z" />
-            </svg>
+            <Folder />
             Open Folder
           </button>
           <button className={styles.action} onClick={() => call('openPanel', 'file')}>
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.1">
-              <path d="M4 1.5h5l3.5 3.5v9a.5.5 0 0 1-.5.5H4a.5.5 0 0 1-.5-.5V2a.5.5 0 0 1 .5-.5z" />
-              <path d="M9 1.5V5h3.5" />
-            </svg>
+            <File />
             Open File
           </button>
         </div>

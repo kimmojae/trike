@@ -1,8 +1,19 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { call, on, type State } from './bridge'
-import { FilePane, isMarkdown, type View } from './FilePane'
+import { FilePane, isRendered, type View } from './FilePane'
 import { nameOf, Sidebar, type TreeState } from './sidebar/Sidebar'
 import { Tabs } from './Tabs'
+import { SFSymbol } from './SFSymbol'
+import {
+  Code as CodeIcon,
+  Columns2 as SplitIcon,
+  ExternalLink as ExternalIcon,
+  Eye as EyeIcon,
+  File as FileIcon,
+  GitBranch as BranchIcon,
+  Globe as GlobeIcon,
+  Rows2 as UnifiedIcon,
+} from 'lucide-react'
 import { QuickOpen } from './QuickOpen'
 import { Empty } from './Empty'
 import { ChangeList, Stat } from './changes/ChangeList'
@@ -12,6 +23,19 @@ import { BrowserBar, BrowserPage } from './browser/Browser'
 import { useBrowser } from './browser/useBrowser'
 import { applyTheme } from './theme'
 import styles from './App.module.css'
+
+const SIDEBAR_WIDTH = 268
+const SIDEBAR_MIN = 200
+const SIDEBAR_MAX = 480
+
+function storedSidebarWidth() {
+  try {
+    const width = Number(localStorage.getItem('sidebarWidth'))
+    return width >= SIDEBAR_MIN && width <= SIDEBAR_MAX ? width : SIDEBAR_WIDTH
+  } catch {
+    return SIDEBAR_WIDTH
+  }
+}
 
 function storedSidebarOpen() {
   try {
@@ -62,6 +86,8 @@ export function App() {
   // Files are being dragged over the window.
   const [dropHover, setDropHover] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(storedSidebarOpen)
+  const [sidebarWidth, setSidebarWidth] = useState(storedSidebarWidth)
+  const [resizing, setResizing] = useState(false)
   // Markdown shows rendered or as its source.
   const [view, setView] = useState<View>('preview')
   // Each open folder keeps its own tree while another item is shown.
@@ -75,8 +101,29 @@ export function App() {
   useEffect(() => {
     try {
       localStorage.setItem('sidebarOpen', String(sidebarOpen))
+      localStorage.setItem('sidebarWidth', String(sidebarWidth))
     } catch {}
-  }, [sidebarOpen])
+  }, [sidebarOpen, sidebarWidth])
+
+  // Dragging the sidebar's edge sets its width, as in Rex.
+  const startResize = (event: React.PointerEvent<HTMLDivElement>) => {
+    const handle = event.currentTarget
+    const startX = event.clientX
+    const startWidth = sidebarWidth
+    handle.setPointerCapture(event.pointerId)
+    setResizing(true)
+    const move = (e: PointerEvent) =>
+      setSidebarWidth(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, startWidth + e.clientX - startX)))
+    const end = () => {
+      setResizing(false)
+      handle.removeEventListener('pointermove', move)
+      handle.removeEventListener('pointerup', end)
+      handle.removeEventListener('pointercancel', end)
+    }
+    handle.addEventListener('pointermove', move)
+    handle.addEventListener('pointerup', end)
+    handle.addEventListener('pointercancel', end)
+  }
 
   // ⌃⌘S and View › Hide Sidebar in the menu bar.
   useEffect(() => on('toggleSidebar', () => setSidebarOpen((open) => !open)), [])
@@ -116,10 +163,18 @@ export function App() {
       if (dir) setTrees((all) => ({ ...all, [dir]: show(all[dir] ?? emptyTree, path, true) }))
     })
 
-  // ⌘1–⌘9 go to the open items in order; ⌘⇧O shows the folder of an open file.
+  // ⌘1–⌘9 go to the open items in order; ⌘⇧O shows the folder of an open file; ⌘← folds
+  // every folder of the tree, unless the key is moving a caret in a text field.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!event.metaKey || event.altKey || event.ctrlKey) return
+      if (event.key === 'ArrowLeft' && !event.shiftKey) {
+        const target = event.target as HTMLElement
+        if (target.isContentEditable || target.closest('input, textarea')) return
+        event.preventDefault()
+        updateTree((t) => ({ ...t, expanded: new Set() }))
+        return
+      }
       if (event.shiftKey) {
         if (event.key.toLowerCase() !== 'o' || selected?.kind !== 'file') return
         event.preventDefault()
@@ -179,15 +234,26 @@ export function App() {
   useEffect(() => on('closeTab', () => closeTab.current()), [])
 
   return (
-    <div className={sidebarOpen ? styles.window : `${styles.window} ${styles.collapsed}`}>
+    <div
+      className={[styles.window, !sidebarOpen && styles.collapsed, resizing && styles.resizing].filter(Boolean).join(' ')}
+    >
       <button
         className={styles.sidebarToggle}
         title={sidebarOpen ? 'Hide Sidebar (⌃⌘S)' : 'Show Sidebar (⌃⌘S)'}
         onClick={() => setSidebarOpen((open) => !open)}
       >
-        <SidebarIcon />
+        <SFSymbol name="sidebar.left" size={18} />
       </button>
-      <aside className={styles.sidebar}>
+      <aside className={styles.sidebar} style={sidebarOpen ? { width: sidebarWidth } : undefined}>
+        {sidebarOpen && (
+          <div
+            className={styles.resizer}
+            data-no-drag
+            title="Drag to resize; double-click for the default width"
+            onPointerDown={startResize}
+            onDoubleClick={() => setSidebarWidth(SIDEBAR_WIDTH)}
+          />
+        )}
         {/* The traffic lights sit at the left of this row. */}
         <div className={styles.titlebar} data-drag />
         <Sidebar
@@ -241,7 +307,7 @@ export function App() {
             <span className={styles.title}>{selected ? nameOf(selected.path) : ''}</span>
           )}
           <div className={styles.actions}>
-            {mode === 'files' && file && isMarkdown(file) && (
+            {mode === 'files' && file && isRendered(file) && (
               <div className={styles.segmented}>
                 <button className={view === 'preview' ? styles.on : undefined} title="Preview" onClick={() => setView('preview')}>
                   <EyeIcon />
@@ -317,7 +383,7 @@ export function App() {
             <p className={styles.empty}>No changes against HEAD.</p>
           ))
         ) : file ? (
-          <FilePane key={file} path={file} root={root} view={view} onOpenFile={openFile} />
+          <FilePane key={file} path={file} root={root} view={view} covered={paletteOpen} onOpenFile={openFile} />
         ) : selected ? (
           <p className={styles.empty}>Pick a file in the sidebar.</p>
         ) : (
@@ -345,86 +411,3 @@ type Mode = 'files' | 'changes' | 'browser'
 // The diff renderer is large; it loads the first time a repo's changes are shown.
 const DiffView = lazy(() => import('./changes/DiffView').then((m) => ({ default: m.DiffView })))
 
-function FileIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
-      <path d="M4 1.5h5l3.5 3.5v9a.5.5 0 0 1-.5.5H4a.5.5 0 0 1-.5-.5V2a.5.5 0 0 1 .5-.5z" />
-      <path d="M9 1.5V5h3.5" />
-    </svg>
-  )
-}
-
-function BranchIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
-      <circle cx="4.5" cy="3.5" r="1.5" />
-      <circle cx="4.5" cy="12.5" r="1.5" />
-      <circle cx="11.5" cy="5.5" r="1.5" />
-      <path d="M4.5 5v6M11.5 7c0 2.5-7 1.5-7 4" />
-    </svg>
-  )
-}
-
-function GlobeIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
-      <circle cx="8" cy="8" r="6" />
-      <path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12" />
-    </svg>
-  )
-}
-
-function ExternalIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
-      <rect x="2" y="2" width="12" height="12" rx="3" />
-      <path d="M6.5 9.5l4-4M7 5.5h3.5V9" />
-    </svg>
-  )
-}
-
-function SplitIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
-      <rect x="2" y="2.5" width="12" height="11" rx="2" />
-      <path d="M8 2.5v11" />
-    </svg>
-  )
-}
-
-function UnifiedIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
-      <rect x="2" y="2.5" width="12" height="11" rx="2" />
-      <path d="M2 8h12" />
-    </svg>
-  )
-}
-
-/** The sidebar.left symbol: a rounded window with its left column marked. */
-function SidebarIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.4">
-      <rect x="2" y="3.5" width="14" height="11" rx="2.5" />
-      <path d="M7 3.5v11" />
-      <path d="M3.9 6.3h1.4M3.9 8.3h1.4M3.9 10.3h1.4" strokeLinecap="round" />
-    </svg>
-  )
-}
-
-function EyeIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
-      <path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z" />
-      <circle cx="8" cy="8" r="2" />
-    </svg>
-  )
-}
-
-function CodeIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5" />
-    </svg>
-  )
-}

@@ -4,6 +4,7 @@
 }
 
 .sidebar {
+  position: relative;
   width: 268px;
   flex: none;
   display: flex;
@@ -11,6 +12,26 @@
   overflow: hidden;
   white-space: nowrap;
   transition: width 0.2s ease;
+}
+
+/* The sidebar's right edge: drag to resize. The width follows the pointer at once. */
+.resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 6px;
+  cursor: col-resize;
+}
+
+.resizing .sidebar {
+  transition: none;
+}
+
+.resizing {
+  cursor: col-resize;
+  user-select: none;
 }
 
 .collapsed .sidebar {

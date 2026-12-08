@@ -1,0 +1,4 @@
+/* The shell lays its web view over this. */
+.page {
+  height: 100%;
+}

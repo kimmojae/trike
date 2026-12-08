@@ -2,11 +2,15 @@ import { useEffect, useState } from 'react'
 import { call, on, type FileContent } from './bridge'
 import { CodeView } from './code/CodeView'
 import { MarkdownView } from './markdown/MarkdownView'
+import { HtmlPreview } from './HtmlPreview'
 import styles from './FilePane.module.css'
 
 export type View = 'preview' | 'source'
 
 export const isMarkdown = (path: string) => /\.(md|markdown|mdown|mkd)$/i.test(path)
+export const isHtml = (path: string) => /\.html?$/i.test(path)
+/** Files shown rendered by default, with their source a click away. */
+export const isRendered = (path: string) => isMarkdown(path) || isHtml(path)
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`
@@ -15,11 +19,13 @@ function formatSize(bytes: number) {
 }
 
 /** The card's body for one file: where it is, then its contents. */
-export function FilePane({ path, root, view, onOpenFile }: {
+export function FilePane({ path, root, view, covered, onOpenFile }: {
   path: string
   /** The open folder the file is in, if any: the crumbs start there. */
   root: string | null
   view: View
+  /** Something lies over the card (⌘P), so a rendered HTML page steps aside. */
+  covered: boolean
   onOpenFile: (path: string) => void
 }) {
   const [content, setContent] = useState<FileContent | null>(null)
@@ -50,7 +56,11 @@ export function FilePane({ path, root, view, onOpenFile }: {
         <span className={styles.current}>{parts.at(-1)}</span>
       </div>
       <div className={styles.body}>
-        {content && <Contents path={path} content={content} view={view} onOpenFile={onOpenFile} />}
+        {isHtml(path) && view === 'preview' ? (
+          <HtmlPreview path={path} readAccess={root ?? path.slice(0, path.lastIndexOf('/'))} covered={covered} />
+        ) : (
+          content && <Contents path={path} content={content} view={view} onOpenFile={onOpenFile} />
+        )}
       </div>
     </>
   )

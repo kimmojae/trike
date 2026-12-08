@@ -4,6 +4,7 @@ import { call } from './bridge'
 import { iconFor } from './sidebar/icons'
 import { nameOf } from './sidebar/Sidebar'
 import styles from './QuickOpen.module.css'
+import { Search } from 'lucide-react'
 
 const LIMIT = 50
 
@@ -77,10 +78,7 @@ export function QuickOpen({ root, recent, onOpen, onClose }: {
         onKeyDown={(event) => event.key === 'Escape' && onClose()}
       >
         <div className={styles.search}>
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
-            <circle cx="7" cy="7" r="4.5" />
-            <path d="M10.5 10.5L14 14" />
-          </svg>
+          <Search size={15} />
           <Command.Input autoFocus value={query} onValueChange={setQuery} placeholder="Go to file" />
           <span className={styles.scope}>in {nameOf(root)}</span>
         </div>

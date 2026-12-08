@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { iconFor } from './sidebar/icons'
 import { nameOf } from './sidebar/Sidebar'
 import styles from './Tabs.module.css'
+import { X } from 'lucide-react'
 
 /** The open files of a folder, along the top of the card (FileTab in the Doop design). */
 export function Tabs({ tabs, active, preview, onSelect, onPin, onClose }: {
@@ -45,9 +46,7 @@ export function Tabs({ tabs, active, preview, onSelect, onPin, onClose }: {
                   onClose(path)
                 }}
               >
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
-                  <path d="M5 5l6 6M11 5l-6 6" />
-                </svg>
+                <X size={12} />
               </button>
             )}
           </div>
