@@ -1,7 +1,8 @@
 import { call, inShell } from './bridge'
 
 // WKWebView has no `-webkit-app-region`, so the page tells Swift where the window can be
-// dragged: every [data-drag] element, minus the buttons and [data-no-drag] parts inside it.
+// dragged: every [data-drag] element, minus the buttons and [data-no-drag] parts over it
+// (inside it, or floating above it like the sidebar toggle).
 
 type Rect = { x: number; y: number; width: number; height: number }
 
@@ -12,7 +13,7 @@ const toRect = (el: Element): Rect => {
 
 function report() {
   const drag = [...document.querySelectorAll('[data-drag]')].map(toRect)
-  const holes = [...document.querySelectorAll('[data-drag] :is(button, a, input, [data-no-drag])')].map(toRect)
+  const holes = [...document.querySelectorAll('button, a, input, [data-no-drag]')].map(toRect)
   call('dragRegions', { drag, holes })
 }
 
@@ -28,6 +29,8 @@ export function watchDragRegions() {
     })
   }
   new ResizeObserver(schedule).observe(document.body)
-  new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true })
+  new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true, attributes: true })
+  // Regions move during CSS transitions (the sidebar folding) without a resize or mutation.
+  document.addEventListener('transitionend', schedule)
   schedule()
 }

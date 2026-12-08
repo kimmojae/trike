@@ -8,10 +8,41 @@
   flex: none;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  white-space: nowrap;
+  transition: width 0.2s ease;
 }
 
+.collapsed .sidebar {
+  width: 6px;
+}
+
+/* Beside the traffic lights (they end 79px from the left), in the same place whether the
+   sidebar is open or not, like Rex. */
+.sidebarToggle {
+  position: fixed;
+  top: 12px;
+  left: 88px;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: rgb(var(--super-text-secondary));
+}
+
+.sidebarToggle:hover {
+  background: var(--super-hover);
+  color: rgb(var(--super-text));
+}
+
+/* As tall as the title bar with its toolbar (MainWindow.swift); the traffic lights sit here. */
 .titlebar {
-  height: 40px;
+  height: 52px;
   flex: none;
 }
 
@@ -55,13 +86,20 @@
   overflow: hidden;
 }
 
+/* 40px under a 6px margin puts the title level with the traffic lights (26px down). */
 .cardHeader {
-  height: 34px;
+  height: 40px;
   flex: none;
   display: flex;
   align-items: center;
   padding: 0 14px;
   border-bottom: 1px solid rgb(var(--super-border));
+  transition: padding-left 0.2s ease;
+}
+
+/* Clear the traffic lights and the toggle once the card reaches the window's left edge. */
+.collapsed .cardHeader {
+  padding-left: 124px;
 }
 
 .title {

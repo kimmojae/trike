@@ -12,7 +12,10 @@ app=build/Trike.app
 if [ "${SKIP_WEB:-}" != 1 ]; then
   (cd web && npm run build)
 fi
-swift build -c "$config"
+# SwiftPM records the deployment target (14.0) as the SDK the binary was built with, and
+# AppKit then draws the old controls (small traffic lights). Record the real SDK instead.
+sdk=$(xcrun --sdk macosx --show-sdk-version)
+swift build -c "$config" -Xlinker -platform_version -Xlinker macos -Xlinker 14.0 -Xlinker "$sdk"
 
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"

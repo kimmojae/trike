@@ -49,6 +49,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         application(NSApp, open: panel.urls)
     }
 
+    @objc func toggleTrikeSidebar(_ sender: Any?) {
+        mainWindow?.toggleSidebar()
+    }
+
     private static func menu() -> NSMenu {
         let main = NSMenu()
         func add(_ title: String, _ items: [NSMenuItem]) {
@@ -82,6 +86,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item("복사", #selector(NSText.copy(_:)), "c"),
             item("붙여넣기", #selector(NSText.paste(_:)), "v"),
             item("모두 선택", #selector(NSText.selectAll(_:)), "a"),
+        ])
+        add("보기", [
+            item("사이드바 보기/가리기", #selector(toggleTrikeSidebar(_:)), "s", [.command, .control]),
         ])
         add("윈도우", [
             item("최소화", #selector(NSWindow.performMiniaturize(_:)), "m"),

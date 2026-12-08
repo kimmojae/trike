@@ -28,6 +28,11 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply {
                           backing: .buffered, defer: false)
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
+        // An empty toolbar makes the title bar as tall as Rex's, with the traffic lights in
+        // the same place. Clicks there still go to the page.
+        window.toolbar = NSToolbar(identifier: "Trike")
+        window.toolbarStyle = .unified
+        window.titlebarSeparatorStyle = .none
         window.title = "Trike"
         window.minSize = NSSize(width: 640, height: 400)
         window.isReleasedWhenClosed = false
@@ -65,6 +70,11 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply {
         guard next != theme else { return }
         theme = next
         send("theme", next?.json)
+    }
+
+    /// The page owns the sidebar; the menu item only asks it to fold or unfold.
+    func toggleSidebar() {
+        send("toggleSidebar", nil)
     }
 
     private func send(_ type: String, _ payload: Any?) {

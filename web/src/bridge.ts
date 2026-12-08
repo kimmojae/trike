@@ -13,6 +13,7 @@ export type State = {
 type Events = {
   state: State
   theme: Theme | null
+  toggleSidebar: null
 }
 
 type Handler<T> = (payload: T) => void
