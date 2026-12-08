@@ -10,7 +10,9 @@ type Row = { entry: Entry; depth: number; git: Git | null }
 
 const ROW = 24
 
-/** The file tree of the folder at `root`. Folders are read when they are first opened. */
+/** The file tree of the folder at `root`. Folders are read when they are first opened. With
+    the tree focused, the keys move a cursor through it as in Finder's list: ↑↓ move, → opens a
+    folder, ← closes it or goes up, ↵ opens a file in its own tab, space in the preview tab. */
 export function Tree({ root, expanded, selected, onToggle, onOpen, onPin }: {
   root: string
   expanded: Set<string>
@@ -24,6 +26,8 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin }: {
   const [children, setChildren] = useState(() => new Map<string, Entry[]>())
   const [status, setStatus] = useState<GitStatus>({})
   const scroller = useRef<HTMLDivElement>(null)
+  const [cursor, setCursor] = useState(selected)
+  useEffect(() => setCursor(selected), [selected])
 
   // Read the folders that are open but not read yet.
   useEffect(() => {
@@ -90,8 +94,44 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin }: {
     overscan: 12,
   })
 
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    if (event.metaKey || event.altKey || event.ctrlKey) return
+    const at = rows.findIndex((r) => r.entry.path === cursor)
+    const row = rows[at]
+    const go = (index: number) => {
+      if (index < 0 || index >= rows.length) return
+      setCursor(rows[index].entry.path)
+      virtualizer.scrollToIndex(index)
+    }
+    const open = row?.entry.dir && expanded.has(row.entry.path)
+    switch (event.key) {
+      case 'ArrowDown':
+        go(at + 1)
+        break
+      case 'ArrowUp':
+        go(at < 0 ? 0 : at - 1)
+        break
+      case 'ArrowRight':
+        if (row?.entry.dir) open ? go(at + 1) : onToggle(row.entry.path)
+        break
+      case 'ArrowLeft':
+        if (open) onToggle(row.entry.path)
+        else if (row) go(rows.findIndex((r) => r.entry.path === row.entry.path.slice(0, row.entry.path.lastIndexOf('/'))))
+        break
+      case 'Enter':
+        if (row) row.entry.dir ? onToggle(row.entry.path) : onPin(row.entry.path)
+        break
+      case ' ':
+        if (row && !row.entry.dir) onOpen(row.entry.path)
+        break
+      default:
+        return
+    }
+    event.preventDefault()
+  }
+
   return (
-    <div className={styles.scroller} ref={scroller}>
+    <div className={styles.scroller} ref={scroller} tabIndex={0} onKeyDown={onKeyDown}>
       <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
         {virtualizer.getVirtualItems().map((item) => {
           const { entry, depth, git } = rows[item.index]
@@ -99,12 +139,17 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin }: {
           return (
             <div
               key={entry.path}
-              className={entry.path === selected ? `${styles.row} ${styles.selected}` : styles.row}
+              className={[styles.row, entry.path === selected && styles.selected, entry.path === cursor && styles.cursor]
+                .filter(Boolean)
+                .join(' ')}
               data-git={git ?? undefined}
               data-dir={entry.dir || undefined}
               style={{ transform: `translateY(${item.start}px)` }}
               title={entry.path}
-              onClick={() => (entry.dir ? onToggle(entry.path) : onOpen(entry.path))}
+              onClick={() => {
+                setCursor(entry.path)
+                entry.dir ? onToggle(entry.path) : onOpen(entry.path)
+              }}
               onDoubleClick={() => !entry.dir && onPin(entry.path)}
               onContextMenu={(event) => {
                 event.preventDefault()

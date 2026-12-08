@@ -16,7 +16,8 @@ const DELAY_MS = 200
 let lastQuery: FindQuery = { text: '', caseSensitive: false, wholeWord: false, regex: false }
 
 /** ⌘⇧F in the sidebar, in place of the tree: every matching line of the folder's files,
-    by file. Picking a line opens the file at that match. */
+    by file. Picking a line opens the file at that match; ↑↓ in the field move through the
+    lines and ↵ opens one. */
 export function FolderSearch({ root, focus, onOpen, onClose }: {
   root: string
   /** Changes when ⌘⇧F is pressed again, to bring the caret back to the field. */
@@ -29,6 +30,7 @@ export function FolderSearch({ root, focus, onOpen, onClose }: {
   const [folded, setFolded] = useState<Set<string>>(new Set())
   const [picked, setPicked] = useState<string | null>(null)
   const input = useRef<HTMLInputElement>(null)
+  const list = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     input.current?.focus()
@@ -56,6 +58,22 @@ export function FolderSearch({ root, focus, onOpen, onClose }: {
   }, [root, query])
 
   const update = (patch: Partial<FindQuery>) => setQuery((q) => ({ ...q, ...patch }))
+
+  // The lines shown, in order, for the keys.
+  const lines = (result?.files ?? []).flatMap(({ path, lines }) =>
+    folded.has(path) ? [] : lines.map((line) => ({ path, line, id: `${path}:${line.line}` })),
+  )
+  const openLine = (at: (typeof lines)[number]) => {
+    setPicked(at.id)
+    onOpen(at.path, query, at.line.index)
+  }
+  const step = (by: number) => {
+    if (!lines.length) return
+    const at = lines.findIndex((l) => l.id === picked)
+    const next = lines[at < 0 ? (by > 0 ? 0 : lines.length - 1) : Math.min(lines.length - 1, Math.max(0, at + by))]
+    setPicked(next.id)
+    list.current?.querySelector(`[data-id="${CSS.escape(next.id)}"]`)?.scrollIntoView({ block: 'nearest' })
+  }
 
   const toggle = (name: 'caseSensitive' | 'wholeWord' | 'regex', title: string, Icon: typeof CaseIcon) => (
     <button
@@ -88,10 +106,14 @@ export function FolderSearch({ root, focus, onOpen, onClose }: {
           spellCheck={false}
           onChange={(e) => update({ text: e.target.value })}
           onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              e.preventDefault()
-              onClose()
-            }
+            if (e.key === 'Escape') onClose()
+            else if (e.key === 'ArrowDown') step(1)
+            else if (e.key === 'ArrowUp') step(-1)
+            else if (e.key === 'Enter') {
+              const at = lines.find((l) => l.id === picked) ?? lines[0]
+              if (at) openLine(at)
+            } else return
+            e.preventDefault()
           }}
         />
         {toggle('caseSensitive', 'Match Case', CaseIcon)}
@@ -104,7 +126,7 @@ export function FolderSearch({ root, focus, onOpen, onClose }: {
           <CloseIcon />
         </button>
       </div>
-      <div className={styles.results}>
+      <div className={styles.results} ref={list}>
         {result?.files.map(({ path, lines }) => {
           const relative = path.slice(root.length + 1)
           const dir = relative.includes('/') ? relative.slice(0, relative.lastIndexOf('/')) : ''
@@ -138,12 +160,10 @@ export function FolderSearch({ root, focus, onOpen, onClose }: {
                   return (
                     <button
                       key={line.line}
+                      data-id={id}
                       className={picked === id ? `${styles.line} ${styles.picked}` : styles.line}
                       title={`Line ${line.line}`}
-                      onClick={() => {
-                        setPicked(id)
-                        onOpen(path, query, line.index)
-                      }}
+                      onClick={() => openLine({ path, line, id })}
                     >
                       <Marked text={line.text} ranges={line.ranges} />
                     </button>
