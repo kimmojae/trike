@@ -80,8 +80,9 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
     }
 
     /// `TRIKE_DEV_URL` (the Vite dev server) while developing, the built page otherwise.
-    private let pageURL = ProcessInfo.processInfo.environment["TRIKE_DEV_URL"].flatMap(URL.init(string:))
+    static let pageURL = ProcessInfo.processInfo.environment["TRIKE_DEV_URL"].flatMap(URL.init(string:))
         ?? WebSchemeHandler.indexURL
+    private var pageURL: URL { Self.pageURL }
 
     private func load() {
         webView.load(URLRequest(url: pageURL))
@@ -95,6 +96,11 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         guard next != theme else { return }
         theme = next
         send("theme", next?.json)
+    }
+
+    /// Sends the state again, as after the editor was changed in Settings.
+    func refreshState() {
+        send("state", snapshot)
     }
 
     /// The page owns the sidebar; the menu item only asks it to fold or unfold.

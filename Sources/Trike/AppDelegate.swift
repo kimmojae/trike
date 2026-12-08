@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let state = AppState()
     private var mainWindow: MainWindow?
+    private var settingsWindow: SettingsWindow?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = Self.menu()
@@ -23,7 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static let markdown = UTType("net.daringfireball.markdown") ?? .plainText
     private static let askedKey = "askedMarkdownDefault"
 
-    private var isMarkdownDefault: Bool {
+    var isMarkdownDefault: Bool {
         NSWorkspace.shared.urlForApplication(toOpen: Self.markdown)?.standardizedFileURL
             == Bundle.main.bundleURL.standardizedFileURL
     }
@@ -46,8 +47,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// macOS asks the user to confirm before it changes the default app.
     @objc func makeMarkdownDefault(_ sender: Any?) {
         NSWorkspace.shared.setDefaultApplication(at: Bundle.main.bundleURL, toOpen: Self.markdown) { error in
-            guard let error else { return }
-            Task { @MainActor in NSAlert(error: error).runModal() }
+            Task { @MainActor in
+                if let error { NSAlert(error: error).runModal() }
+                self.settingsWindow?.refresh()
+            }
         }
     }
 
@@ -58,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidBecomeActive(_ notification: Notification) {
         mainWindow?.refreshTheme()
+        settingsWindow?.refresh()
         state.refreshBranches()
         Editors.refresh()
     }
@@ -88,6 +92,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.allowsMultipleSelection = true
         guard panel.runModal() == .OK else { return }
         application(NSApp, open: panel.urls)
+    }
+
+    /// ⌘,: one Settings window, made the first time.
+    @objc func showSettings(_ sender: Any?) {
+        let settings = settingsWindow ?? SettingsWindow()
+        settings.onThemeChange = { [weak self] in self?.mainWindow?.refreshTheme() }
+        settings.onEditorChange = { [weak self] in self?.mainWindow?.refreshState() }
+        settingsWindow = settings
+        settings.show()
     }
 
     @objc func toggleTrikeSidebar(_ sender: Any?) {
@@ -126,6 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return item
         }
         add("Trike", [
+            item("Settings…", #selector(showSettings(_:)), ","),
             item("Make Default for Markdown", #selector(makeMarkdownDefault(_:)), ""),
             .separator(),
             item("Hide Trike", #selector(NSApplication.hide(_:)), "h"),

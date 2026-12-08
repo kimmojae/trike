@@ -20,17 +20,34 @@ struct RexTheme: Equatable {
     }
 }
 
-/// Reads the theme Rex uses for the current system appearance. Rex is asked again each time,
-/// so changing its theme shows here the next time Trike comes forward.
+/// The theme for the current system appearance: the one picked in Settings, else the one Rex
+/// uses. Rex is asked again each time, so changing its theme shows here the next time Trike
+/// comes forward.
 enum RexThemes {
     static let rexBundleID = "com.superlogical.rex"
 
     static func current(dark: Bool) -> RexTheme? {
         let all = load()
+        let id = chosen(dark: dark) ?? rexChoice(dark: dark)
+        return all.first { $0.id == id } ?? all.first { $0.appearance == (dark ? "dark" : "light") }
+    }
+
+    static func all() -> [RexTheme] { load() }
+
+    /// The theme picked in Settings for an appearance, or nil to follow Rex.
+    static func chosen(dark: Bool) -> String? {
+        UserDefaults.standard.string(forKey: dark ? "themeDark" : "themeLight")
+    }
+
+    static func choose(_ id: String?, dark: Bool) {
+        UserDefaults.standard.set(id, forKey: dark ? "themeDark" : "themeLight")
+    }
+
+    /// The theme Rex uses for an appearance.
+    static func rexChoice(dark: Bool) -> String? {
         let key = dark ? "Workspace.darkThemeID" : "Workspace.lightThemeID"
         CFPreferencesAppSynchronize(rexBundleID as CFString)
-        let id = CFPreferencesCopyAppValue(key as CFString, rexBundleID as CFString) as? String
-        return all.first { $0.id == id } ?? all.first { $0.appearance == (dark ? "dark" : "light") }
+        return CFPreferencesCopyAppValue(key as CFString, rexBundleID as CFString) as? String
     }
 
     /// The font Rex's terminal uses, so code here reads the same.

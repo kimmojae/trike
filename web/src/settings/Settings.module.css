@@ -1,0 +1,355 @@
+/* The Settings window as Rex's: a sidebar under the traffic lights, then the page in rounded
+   groups. */
+.settings {
+  height: 100vh;
+  display: flex;
+  background: rgb(var(--super-bg));
+  color: rgb(var(--super-text));
+}
+
+/* No lines around fields, groups or buttons, as in Rex: a lighter fill sets them apart. */
+
+/* Sidebar */
+
+.sidebar {
+  width: 220px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--super-selected);
+  background: rgb(var(--super-sidebar));
+}
+
+.lights {
+  height: 52px;
+  flex: none;
+}
+
+.search {
+  height: 30px;
+  margin: 0 12px 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: 15px;
+  background: var(--super-selected);
+  color: rgb(var(--super-text-tertiary));
+}
+
+.search svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: rgb(var(--super-text));
+  caret-color: var(--super-accent);
+  user-select: text;
+}
+
+.search input::placeholder {
+  color: rgb(var(--super-text-tertiary));
+}
+
+.pages {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 8px;
+}
+
+.page {
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: rgb(var(--super-text));
+}
+
+.page:hover {
+  background: var(--super-hover);
+}
+
+.page.on {
+  background: var(--super-selected);
+}
+
+/* The page's icon on a tile of colour, as in System Settings. The glyph is white on every
+   theme, as on Rex's tiles. */
+.tile {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  color: white;
+}
+
+/* Page */
+
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  height: 52px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 24px;
+}
+
+.header h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 24px 24px;
+}
+
+.group + .group {
+  margin-top: 22px;
+}
+
+.group h2 {
+  margin: 0 0 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.box {
+  border-radius: 12px;
+  background: rgb(var(--super-raised));
+}
+
+.row {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 14px;
+}
+
+.row + .row {
+  border-top: 1px solid var(--super-selected);
+  margin: 0 14px;
+  padding: 10px 0;
+}
+
+.rowTitle {
+  font-size: 13px;
+}
+
+.rowDetail {
+  margin-top: 2px;
+  font-size: 11px;
+  color: rgb(var(--super-text-tertiary));
+}
+
+.muted {
+  font-weight: 400;
+  color: rgb(var(--super-text-tertiary));
+}
+
+/* A pop-up menu in the manner of a macOS one: the choice, then the up-down chevrons. */
+.select {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+
+.select select {
+  appearance: none;
+  height: 26px;
+  padding: 0 28px 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: rgb(var(--super-text));
+}
+
+.select select:hover {
+  background: var(--super-hover);
+}
+
+.select svg {
+  position: absolute;
+  right: 6px;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  color: rgb(var(--super-text-secondary));
+}
+
+.button {
+  height: 26px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--super-selected);
+  font: inherit;
+  font-size: 13px;
+  color: rgb(var(--super-text));
+}
+
+.button:hover {
+  background: rgb(var(--super-border));
+}
+
+/* Themes: Follow Rex, then a row of Rex's themes that scrolls sideways. */
+
+.themes {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  padding: 12px 0 10px 14px;
+}
+
+.shelf {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shelf:last-child {
+  flex: 1;
+}
+
+.shelfTitle {
+  padding-left: 2px;
+  font-size: 12px;
+  color: rgb(var(--super-text-tertiary));
+}
+
+.divider {
+  width: 1px;
+  margin: 26px 0 30px;
+  background: rgb(var(--super-border));
+}
+
+.cards {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  /* Room for the picked card's ring and the scroll bar. */
+  padding: 4px 14px 10px 4px;
+  margin: -4px 0 0 -4px;
+}
+
+.card {
+  width: 120px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: rgb(var(--super-text-secondary));
+}
+
+.preview {
+  width: 120px;
+  height: 72px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 6px;
+  padding: 0 11px;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px rgb(var(--super-border));
+}
+
+.card:hover .preview {
+  box-shadow: 0 0 0 1px rgb(var(--super-border-strong));
+}
+
+.card.on .preview {
+  box-shadow:
+    0 0 0 2px rgb(var(--super-raised)),
+    0 0 0 4px var(--super-accent);
+}
+
+.card.on .label {
+  font-weight: 600;
+  color: rgb(var(--super-text));
+}
+
+.sample {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 19px;
+  line-height: 1;
+}
+
+.prompt {
+  padding: 3px 4px;
+  border-radius: 4px;
+  font: 600 12px/1 var(--code-font, ui-monospace), ui-monospace, monospace;
+}
+
+.accent {
+  width: 7px;
+  height: 17px;
+  border-radius: 3px;
+}
+
+.dots {
+  display: flex;
+}
+
+.dots span {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+}
+
+.dots span + span {
+  margin-left: -3px;
+}
+
+.label {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.detail {
+  font-size: 11px;
+  white-space: nowrap;
+  color: rgb(var(--super-text-tertiary));
+}

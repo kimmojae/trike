@@ -36,6 +36,11 @@ enum Editors {
 
     static func refresh() { all = find() }
 
+    /// Picked in Settings: the editor the Open in button uses.
+    static func prefer(_ id: String) {
+        UserDefaults.standard.set(id, forKey: defaultKey)
+    }
+
     /// The one the user opened with last while it is installed, else the first.
     static var preferred: Editor? {
         let chosen = UserDefaults.standard.string(forKey: defaultKey)

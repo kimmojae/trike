@@ -1,0 +1,116 @@
+import AppKit
+import WebKit
+
+/// The Settings window (⌘,): the same web page as the main window, opened with `?settings`,
+/// in a window of its own as Mac apps have it: the default editor, the default app for
+/// Markdown, the theme.
+@MainActor
+final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
+    let window: NSWindow
+    private let webView: TrikeWebView
+    private var pageReady = false
+    private var appearanceObservation: NSKeyValueObservation?
+    /// A theme was picked; the main window takes it up.
+    var onThemeChange: (() -> Void)?
+    /// Another editor was picked; the main window's Open in button follows.
+    var onEditorChange: (() -> Void)?
+
+    override init() {
+        let config = WKWebViewConfiguration()
+        config.setURLSchemeHandler(WebSchemeHandler(), forURLScheme: WebSchemeHandler.scheme)
+        webView = TrikeWebView(frame: .zero, configuration: config)
+        webView.isInspectable = true
+        webView.setValue(false, forKey: "drawsBackground")
+
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 620),
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                          backing: .buffered, defer: false)
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        // An empty toolbar makes the title bar as tall as Rex's Settings, the traffic lights in
+        // line with the page's title.
+        window.toolbar = NSToolbar(identifier: "Settings")
+        window.toolbarStyle = .unified
+        window.titlebarSeparatorStyle = .none
+        window.title = "Settings"
+        window.minSize = NSSize(width: 520, height: 400)
+        window.isReleasedWhenClosed = false
+        window.contentView = webView
+        window.setFrameAutosaveName("Settings")
+        if !window.setFrameUsingName("Settings") { window.center() }
+
+        super.init()
+
+        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "trike")
+        appearanceObservation = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
+            MainActor.assumeIsolated { self?.refresh() }
+        }
+        var components = URLComponents(url: MainWindow.pageURL, resolvingAgainstBaseURL: false)
+        components?.queryItems = [URLQueryItem(name: "settings", value: nil)]
+        if let url = components?.url { webView.load(URLRequest(url: url)) }
+    }
+
+    func show() {
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+    }
+
+    /// Sends the themes again: the appearance changed, or Rex's theme may have.
+    func refresh() {
+        guard pageReady else { return }
+        webView.callAsyncJavaScript("window.trike.emit(type, payload)",
+                                    arguments: ["type": "settings", "payload": snapshot],
+                                    in: nil, in: .page)
+    }
+
+    private var snapshot: [String: Any] {
+        let dark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        return [
+            "theme": RexThemes.current(dark: dark)?.json ?? NSNull(),
+            "themes": RexThemes.all().map(\.json),
+            "dark": dark,
+            "chosen": ["light": orNull(RexThemes.chosen(dark: false)), "dark": orNull(RexThemes.chosen(dark: true))],
+            "rex": ["light": orNull(RexThemes.rexChoice(dark: false)), "dark": orNull(RexThemes.rexChoice(dark: true))],
+            "editors": Editors.all.map(\.json),
+            "editor": orNull(Editors.preferred?.id),
+            "markdownDefault": (NSApp.delegate as? AppDelegate)?.isMarkdownDefault ?? false,
+        ]
+    }
+
+    private func orNull(_ value: String?) -> Any { value.map { $0 as Any } ?? NSNull() }
+
+    func userContentController(_ controller: WKUserContentController,
+                               didReceive message: WKScriptMessage) async -> (Any?, String?) {
+        guard let body = message.body as? [String: Any], let name = body["name"] as? String else {
+            return (nil, "bad message")
+        }
+        let args = body["args"]
+        switch name {
+        case "hello":
+            pageReady = true
+            return (snapshot, nil)
+        case "setTheme":
+            // An id, or null to follow Rex again.
+            guard let a = args as? [String: Any], let appearance = a["appearance"] as? String
+            else { return (nil, "setTheme needs an appearance") }
+            RexThemes.choose(a["id"] as? String, dark: appearance == "dark")
+            onThemeChange?()
+            refresh()
+            return (nil, nil)
+        case "setEditor":
+            guard let id = args as? String else { return (nil, "setEditor needs an id") }
+            Editors.prefer(id)
+            onEditorChange?()
+            refresh()
+            return (nil, nil)
+        case "makeMarkdownDefault":
+            (NSApp.delegate as? AppDelegate)?.makeMarkdownDefault(nil)
+            return (nil, nil)
+        case "dragRegions":
+            webView.setDragRegions(args as? [String: Any] ?? [:])
+            return (nil, nil)
+        default:
+            return (nil, nil)
+        }
+    }
+}

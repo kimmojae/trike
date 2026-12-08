@@ -4,6 +4,21 @@
 
 export type Theme = { id: string; name: string; appearance: string; css: Record<string, string> }
 
+/** What the Settings window shows: every Rex theme, the one picked for each appearance (null
+    follows Rex) and Rex's own; the editors and the one used; the default app for Markdown. */
+export type Settings = {
+  theme: Theme | null
+  themes: Theme[]
+  dark: boolean
+  chosen: { light: string | null; dark: string | null }
+  rex: { light: string | null; dark: string | null }
+  editors: { id: string; name: string; path: string }[]
+  /** The editor the Open in button uses. */
+  editor: string | null
+  /** Markdown files open in Trike from Finder. */
+  markdownDefault: boolean
+}
+
 /** Something opened in the window: a folder (a repo when it has a branch) or a single file. */
 export type Item = { path: string; kind: 'folder' | 'file'; branch: string | null }
 
@@ -66,6 +81,8 @@ type Events = {
   find: 'open' | 'next' | 'previous'
   /** Edit › Find in Folder (⌘⇧F). */
   findInFolder: null
+  /** The Settings window's state, again after a pick or a change of appearance. */
+  settings: Settings
 }
 
 type Handler<T> = (payload: T) => void
