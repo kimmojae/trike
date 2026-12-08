@@ -55,6 +55,7 @@ type Events = {
   closeTab: null
   dropHover: boolean
   browser: BrowserState
+  quickOpen: null
 }
 
 type Handler<T> = (payload: T) => void

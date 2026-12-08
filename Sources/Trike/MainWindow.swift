@@ -134,6 +134,9 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         case "gitStatus":
             guard let path = args as? String else { return (nil, "gitStatus needs a path") }
             return (await Task.detached { Git.status(at: URL(filePath: path)) }.value, nil)
+        case "listFiles":
+            guard let path = args as? String else { return (nil, "listFiles needs a path") }
+            return (await Task.detached { FileIndex.files(in: path) }.value, nil)
         case "devPorts":
             guard let path = args as? String else { return (nil, "devPorts needs a path") }
             return (await Task.detached { DevServers.ports(in: path) }.value.map(\.json), nil)

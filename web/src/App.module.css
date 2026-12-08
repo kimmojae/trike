@@ -47,6 +47,7 @@
 }
 
 .card {
+  position: relative;
   flex: 1;
   min-width: 0;
   margin: 6px 6px 6px 0;

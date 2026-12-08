@@ -15,6 +15,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         showWindow()
+        offerMarkdownDefault()
+    }
+
+    // MARK: Default app for Markdown
+
+    private static let markdown = UTType("net.daringfireball.markdown") ?? .plainText
+    private static let askedKey = "askedMarkdownDefault"
+
+    private var isMarkdownDefault: Bool {
+        NSWorkspace.shared.urlForApplication(toOpen: Self.markdown)?.standardizedFileURL
+            == Bundle.main.bundleURL.standardizedFileURL
+    }
+
+    /// Asks once, on the first launch, whether Markdown files should open in Trike.
+    private func offerMarkdownDefault() {
+        guard !UserDefaults.standard.bool(forKey: Self.askedKey), !isMarkdownDefault else { return }
+        UserDefaults.standard.set(true, forKey: Self.askedKey)
+        let alert = NSAlert()
+        alert.messageText = "Open Markdown files with Trike?"
+        alert.informativeText = "Double-clicking a .md file in Finder will open it here. You can change this later from the Trike menu."
+        alert.addButton(withTitle: "Use Trike")
+        alert.addButton(withTitle: "Not Now")
+        guard let window = mainWindow?.window else { return }
+        alert.beginSheetModal(for: window) { [weak self] response in
+            if response == .alertFirstButtonReturn { self?.makeMarkdownDefault(nil) }
+        }
+    }
+
+    /// macOS asks the user to confirm before it changes the default app.
+    @objc func makeMarkdownDefault(_ sender: Any?) {
+        NSWorkspace.shared.setDefaultApplication(at: Bundle.main.bundleURL, toOpen: Self.markdown) { error in
+            guard let error else { return }
+            Task { @MainActor in NSAlert(error: error).runModal() }
+        }
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
@@ -59,6 +93,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mainWindow?.toggleSidebar()
     }
 
+    /// ⌘P: the page opens its palette of the folder's files.
+    @objc func quickOpen(_ sender: Any?) {
+        mainWindow?.send("quickOpen", nil)
+    }
+
     /// The page closes the tab shown, or asks for the window to close when none is left.
     @objc func closeTab(_ sender: Any?) {
         mainWindow?.send("closeTab", nil)
@@ -79,6 +118,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return item
         }
         add("Trike", [
+            item("Make Default for Markdown", #selector(makeMarkdownDefault(_:)), ""),
+            .separator(),
             item("Hide Trike", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
             .separator(),
@@ -86,6 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ])
         add("File", [
             item("Open…", #selector(openDocument(_:)), "o"),
+            item("Go to File…", #selector(quickOpen(_:)), "p"),
             .separator(),
             item("Close Tab", #selector(closeTab(_:)), "w"),
             item("Close Window", #selector(NSWindow.performClose(_:)), "w", [.command, .shift]),

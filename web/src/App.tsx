@@ -3,6 +3,7 @@ import { call, on, type State } from './bridge'
 import { FilePane, isMarkdown, type View } from './FilePane'
 import { nameOf, Sidebar, type TreeState } from './sidebar/Sidebar'
 import { Tabs } from './Tabs'
+import { QuickOpen } from './QuickOpen'
 import { Empty } from './Empty'
 import { ChangeList, Stat } from './changes/ChangeList'
 import type { DiffStyle } from './changes/DiffView'
@@ -20,7 +21,7 @@ function storedSidebarOpen() {
   }
 }
 
-const emptyTree: TreeState = { expanded: new Set(), tabs: [], preview: null, file: null }
+const emptyTree: TreeState = { expanded: new Set(), tabs: [], preview: null, file: null, recent: [] }
 
 /** `tree` showing `path`: its tab if open, else the preview tab replaced, else a new tab. */
 function show(tree: TreeState, path: string, pin: boolean): TreeState {
@@ -35,7 +36,8 @@ function show(tree: TreeState, path: string, pin: boolean): TreeState {
     tabs = [...tabs.slice(0, at), path, ...tabs.slice(at)]
     if (!pin) preview = path
   }
-  return { ...tree, tabs, preview, file: path }
+  const recent = [path, ...tree.recent.filter((p) => p !== path)].slice(0, 20)
+  return { ...tree, tabs, preview, file: path, recent }
 }
 
 /** `tree` without the tab of `path`; the tab beside it is shown if it was. */
@@ -55,6 +57,8 @@ export function App() {
     theme: null,
     codeFont: null,
   })
+  // ⌘P's palette is open.
+  const [paletteOpen, setPaletteOpen] = useState(false)
   // Files are being dragged over the window.
   const [dropHover, setDropHover] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(storedSidebarOpen)
@@ -77,6 +81,7 @@ export function App() {
   // ⌃⌘S and View › Hide Sidebar in the menu bar.
   useEffect(() => on('toggleSidebar', () => setSidebarOpen((open) => !open)), [])
   useEffect(() => on('dropHover', setDropHover), [])
+  useEffect(() => on('quickOpen', () => setPaletteOpen(true)), [])
 
   useEffect(() => {
     const show = (next: State) => {
@@ -289,7 +294,14 @@ export function App() {
           </div>
         </header>
         {mode === 'browser' && root ? (
-          <BrowserPage key={root} root={root} state={browser.state} ports={browser.ports} go={browser.go} />
+          <BrowserPage
+            key={root}
+            root={root}
+            state={browser.state}
+            ports={browser.ports}
+            go={browser.go}
+            covered={paletteOpen}
+          />
         ) : mode === 'changes' ? (
           changes &&
           (changes.files.length ? (
@@ -310,6 +322,18 @@ export function App() {
           <p className={styles.empty}>Pick a file in the sidebar.</p>
         ) : (
           <Empty recents={state.recents} home={state.home} />
+        )}
+        {paletteOpen && root && tree && (
+          <QuickOpen
+            root={root}
+            recent={tree.recent}
+            onOpen={(path) => {
+              setPaletteOpen(false)
+              setMode('files')
+              openFile(path)
+            }}
+            onClose={() => setPaletteOpen(false)}
+          />
         )}
       </main>
     </div>

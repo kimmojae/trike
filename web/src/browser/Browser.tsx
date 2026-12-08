@@ -83,11 +83,13 @@ export function BrowserBar({ state, ports, go }: { state: BrowserState | null; p
 }
 
 /** The room in the card where the shell lays the page, or why there is no page. */
-export function BrowserPage({ root, state, ports, go }: {
+export function BrowserPage({ root, state, ports, go, covered }: {
   root: string
   state: BrowserState | null
   ports: DevPort[] | null
   go: Go
+  /** Something of the page's lies over the card, such as ⌘P, so the web view steps aside. */
+  covered: boolean
 }) {
   const box = useRef<HTMLDivElement>(null)
   // The first time, the browser opens the folder's first dev server.
@@ -96,7 +98,7 @@ export function BrowserPage({ root, state, ports, go }: {
 
   useEffect(() => {
     const el = box.current
-    if (!el || !visible) return
+    if (!el || !visible || covered) return
     const report = () => {
       const r = el.getBoundingClientRect()
       call('browserShow', { key: root, url: start, rect: { x: r.x, y: r.y, width: r.width, height: r.height } })
@@ -110,7 +112,7 @@ export function BrowserPage({ root, state, ports, go }: {
       window.removeEventListener('resize', report)
       call('browserHide')
     }
-  }, [root, visible, start])
+  }, [root, visible, start, covered])
 
   if (state?.error) {
     return (

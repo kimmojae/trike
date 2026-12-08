@@ -112,6 +112,13 @@ enum Git {
         return Changes(top: top, files: files, patch: patch)
     }
 
+    /// The files under `dir` that git tracks or would (untracked but not ignored), relative
+    /// to `dir`, or nil outside git.
+    static func files(in dir: URL) -> [String]? {
+        run(["ls-files", "--cached", "--others", "--exclude-standard", "-z"], in: dir, trim: false)
+            .map { $0.split(separator: "\0").map(String.init) }
+    }
+
     /// The file at `path` as HEAD has it, for showing more lines around a change.
     static func headContents(of path: String) -> String? {
         let url = URL(filePath: path)

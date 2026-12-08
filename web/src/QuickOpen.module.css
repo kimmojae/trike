@@ -1,0 +1,126 @@
+/* The ⌘P palette, near the top of the card (screen 5 in the Doop design). */
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 48px 24px 24px;
+}
+
+.palette {
+  width: min(560px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid rgb(var(--super-border));
+  border-radius: 10px;
+  background: rgb(var(--super-raised));
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.35);
+  overflow: hidden;
+}
+
+.search {
+  flex: none;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  border-bottom: 1px solid rgb(var(--super-border));
+  color: rgb(var(--super-text-secondary));
+}
+
+.search svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  color: rgb(var(--super-text));
+  caret-color: var(--super-accent);
+  user-select: text;
+}
+
+.search input::placeholder {
+  color: rgb(var(--super-text-tertiary));
+}
+
+.scope {
+  flex: none;
+  font-size: 11px;
+  color: rgb(var(--super-text-tertiary));
+}
+
+.list {
+  flex: 1;
+  min-height: 0;
+  max-height: 360px;
+  overflow: auto;
+  padding: 6px;
+}
+
+.item {
+  height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border-radius: 5px;
+  color: rgb(var(--super-text));
+  white-space: nowrap;
+}
+
+.item[data-selected='true'] {
+  background: var(--super-accent-dim);
+}
+
+.item img {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.name b {
+  font-weight: 600;
+  color: var(--super-accent);
+}
+
+.dir {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: rgb(var(--super-text-tertiary));
+}
+
+.empty {
+  padding: 16px 10px;
+  color: rgb(var(--super-text-tertiary));
+}
+
+.footer {
+  flex: none;
+  display: flex;
+  gap: 16px;
+  padding: 8px 16px;
+  border-top: 1px solid rgb(var(--super-border));
+  font-size: 11px;
+  color: rgb(var(--super-text-tertiary));
+}
+
+.footer kbd {
+  margin-right: 4px;
+  font: inherit;
+}

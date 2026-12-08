@@ -13,6 +13,8 @@ export type TreeState = {
   /** The tab a single click opened, which the next single click replaces. */
   preview: string | null
   file: string | null
+  /** Files shown lately, newest first, for ⌘P. */
+  recent: string[]
 }
 
 /** `path` with the home folder as ~. */
