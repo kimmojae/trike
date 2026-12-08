@@ -78,6 +78,8 @@ export function App() {
     selected: null,
     recents: [],
     home: '',
+    editors: [],
+    editor: null,
     theme: null,
     codeFont: null,
   })
@@ -156,6 +158,7 @@ export function App() {
   const { items } = state
 
   const selected = items.find((item) => item.path === state.selected) ?? null
+  const editor = state.editors.find((e) => e.id === state.editor) ?? null
 
   // An open file's folder takes its place, with the file open in its tree.
   const showFolder = (path: string) =>
@@ -345,6 +348,16 @@ export function App() {
                   </button>
                 </div>
               </>
+            )}
+            {editor && (file || root) && mode !== 'browser' && (
+              <div className={styles.segmented}>
+                <button title={`Open in ${editor.name}`} onClick={() => call('openInEditor', file ?? root)}>
+                  <img className={styles.appIcon} src={`trike://appicon${editor.path}`} alt="" />
+                </button>
+                <button title="Reveal in Finder" onClick={() => call('revealInFinder', file ?? root)}>
+                  <img className={styles.appIcon} src="trike://appicon/System/Library/CoreServices/Finder.app" alt="" />
+                </button>
+              </div>
             )}
             {mode === 'browser' && (
               <div className={styles.segmented}>

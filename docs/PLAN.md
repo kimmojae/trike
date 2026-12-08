@@ -78,11 +78,10 @@ Doop 캔버스 `trike`: http://localhost:4300/c/aVycC0JSby (MCP `doop`, canvas i
 - **Components**: 디자인 토큰(색, 반경, 글자 크기)과 컴포넌트가 있어요. TreeRow, OpenItems, FileTab, ModeSwitch, ChangeRow, PortChip, PaletteRow, RecentRow 등이에요.
 - **"로고 — Trike"**: 로고 스케치예요.
   - 방향은 Ghostty 아이콘처럼 간결한 선으로 그린 캐릭터예요. `~/.config/ghostty/Ghostty.icns` 느낌이에요.
-  - 정했어요. 원본은 `App/Logo/trike-refined.svg`예요.
+  - 정했어요. 원본은 `App/Logo/triceratops.svg`(PNG도 같은 곳)예요. 머리 하나에 뿔 셋, 눈 하나인 캐릭터예요.
 - **앱 아이콘**: `App/AppIcon.icon` (Icon Composer 형식). `scripts/make-icon.sh`가 로고로 만들고, `scripts/bundle.sh`가 `actool`로 컴파일해요(`Assets.car`와 예전 macOS용 `AppIcon.icns`).
-  - 레이어는 앞에서부터 뿔과 눈, 몸과 부리, 프릴이에요. macOS 26이 레이어마다 Liquid Glass 광택을 입혀요.
-  - 옅은 회청색(`#F5F6F8`) 바탕의 오른쪽 아래 모서리에 공룡을 붙여요. 크기는 아이콘의 95%예요.
-  - Dock 크기에서도 보이도록 뿔은 황토색(`#D6BC8B`), 몸은 조금 진하게(`#262A31`) 칠해요. 원본 로고의 색은 그대로예요.
+  - 레이어는 앞에서부터 뿔, 머리와 눈이에요. macOS 26이 레이어마다 Liquid Glass 광택을 입혀요.
+  - herdr처럼 따뜻한 미색(`#E6E1D6`) 바탕 가운데에 아이콘의 88% 크기로 놓아요. 색과 그라데이션은 원본 로고 그대로예요.
   - 고치려면 Icon Composer로 `App/AppIcon.icon`을 열어도 돼요.
 - **"탭 구조 — A안 / B안"**: 비교용으로만 남겨 둔 페이지예요. 결정은 B안이에요.
 - 화면 8에 아직 `rexviewer ~/notes`라고 적혀 있어요. `trike`로 바꿔야 해요.

@@ -106,6 +106,10 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin }: {
               title={entry.path}
               onClick={() => (entry.dir ? onToggle(entry.path) : onOpen(entry.path))}
               onDoubleClick={() => !entry.dir && onPin(entry.path)}
+              onContextMenu={(event) => {
+                event.preventDefault()
+                call('contextMenu', { path: entry.path, kind: entry.dir ? 'folder' : 'file' })
+              }}
             >
               <span style={{ width: depth * 16, flex: 'none' }} />
               <span className={entry.dir ? styles.chevron : `${styles.chevron} ${styles.hidden}`}>

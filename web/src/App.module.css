@@ -134,6 +134,16 @@
   gap: 2px;
 }
 
+/* An app's own icon (the editor's, Finder's), its margin cut away by the shell, a little
+   larger than the line icons beside it so it looks as large. */
+.appIcon {
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
+  /* A dark icon (Grok Build's) would melt into a dark header without its edge. */
+  box-shadow: 0 0 0 1px rgb(var(--super-border));
+}
+
 /* The number of changes beside the Changes icon, so the icon stays whole. */
 .segmented button:has(.badge) {
   width: auto;
@@ -160,7 +170,8 @@
   color: rgb(var(--super-text-tertiary));
 }
 
-.segmented button:hover {
+.segmented button:hover:not(:disabled) {
+  background: var(--super-hover);
   color: rgb(var(--super-text));
 }
 

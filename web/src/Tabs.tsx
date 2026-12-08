@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { call } from './bridge'
 import { iconFor } from './sidebar/icons'
 import { nameOf } from './sidebar/Sidebar'
 import styles from './Tabs.module.css'
@@ -34,6 +35,10 @@ export function Tabs({ tabs, active, preview, onSelect, onPin, onClose }: {
             onClick={() => onSelect(path)}
             onDoubleClick={() => onPin(path)}
             onAuxClick={(event) => event.button === 1 && onClose?.(path)}
+            onContextMenu={(event) => {
+              event.preventDefault()
+              call('contextMenu', { path, kind: 'file' })
+            }}
           >
             <img className={styles.icon} src={iconFor(nameOf(path), false)} alt="" />
             <span className={styles.name}>{nameOf(path)}</span>

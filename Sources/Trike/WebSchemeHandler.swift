@@ -19,6 +19,9 @@ final class WebSchemeHandler: NSObject, WKURLSchemeHandler {
         if url.host() == "symbol" {
             data = Self.symbol(String(url.path(percentEncoded: false).dropFirst()))
             mime = "image/png"
+        } else if url.host() == "appicon" {
+            data = Self.appIcon(url.path(percentEncoded: false))
+            mime = "image/png"
         } else if let file = file(for: url) {
             data = try? Data(contentsOf: file)
             mime = UTType(filenameExtension: file.pathExtension)?.preferredMIMEType ?? mime
@@ -58,6 +61,42 @@ final class WebSchemeHandler: NSObject, WKURLSchemeHandler {
     }
 
     nonisolated(unsafe) private static var symbols: [String: Data] = [:]
+
+    /// An app's icon (an editor's, Finder's), as Finder draws it, with its clear margin cut
+    /// away: apps leave margins of different sizes, and the header shows them side by side.
+    private static func appIcon(_ path: String) -> Data? {
+        guard path.hasSuffix(".app"), FileManager.default.fileExists(atPath: path) else { return nil }
+        if let cached = symbols["app:" + path] { return cached }
+        let size = 128
+        guard let full = bitmap(size, size, { NSWorkspace.shared.icon(forFile: path).draw(in: NSRect(x: 0, y: 0, width: size, height: size)) })
+        else { return nil }
+        // The smallest square around everything not clear, centred on the drawing.
+        var minX = size, minY = size, maxX = -1, maxY = -1
+        for y in 0..<size {
+            for x in 0..<size where (full.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.05 {
+                minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y)
+            }
+        }
+        guard maxX >= minX, let image = full.cgImage else { return nil }
+        let side = max(maxX - minX, maxY - minY) + 1
+        let crop = CGRect(x: (minX + maxX + 1 - side) / 2, y: (minY + maxY + 1 - side) / 2, width: side, height: side)
+        guard let cut = image.cropping(to: crop) else { return nil }
+        let data = NSBitmapImageRep(cgImage: cut).representation(using: .png, properties: [:])
+        symbols["app:" + path] = data
+        return data
+    }
+
+    private static func bitmap(_ width: Int, _ height: Int, _ draw: () -> Void) -> NSBitmapImageRep? {
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8,
+                                         samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                         bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        rep.size = NSSize(width: width, height: height)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        draw()
+        NSGraphicsContext.restoreGraphicsState()
+        return rep
+    }
 
     private func file(for url: URL) -> URL? {
         switch url.host() {

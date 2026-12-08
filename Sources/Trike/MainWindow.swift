@@ -190,6 +190,22 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
             let only = args as? String
             (NSApp.delegate as? AppDelegate)?.openPanel(files: only != "folder", folders: only != "file")
             return (nil, nil)
+        case "openInEditor":
+            guard let path = args as? String else { return (nil, "openInEditor needs a path") }
+            Editors.open(path)
+            return (nil, nil)
+        case "revealInFinder":
+            guard let path = args as? String else { return (nil, "revealInFinder needs a path") }
+            NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: path)])
+            return (nil, nil)
+        case "contextMenu":
+            guard let a = args as? [String: Any], let path = a["path"] as? String,
+                  let kind = (a["kind"] as? String).flatMap(ContextMenu.Kind.init(rawValue:))
+            else { return (nil, "contextMenu needs a path and a kind") }
+            ContextMenu.show(for: path, kind: kind, in: webView) { [weak self] in self?.state.close(path) }
+            // Opening with another editor makes it the default, which the header shows.
+            send("state", snapshot)
+            return (nil, nil)
         case "openFile":
             // A link in a document to another file beside it.
             guard let path = args as? String, FileManager.default.fileExists(atPath: path) else {

@@ -1,4 +1,4 @@
-import type { Change } from '../bridge'
+import { call, type Change } from '../bridge'
 import { iconFor } from '../sidebar/icons'
 import { nameOf } from '../sidebar/Sidebar'
 import styles from './ChangeList.module.css'
@@ -31,6 +31,10 @@ export function ChangeList({ files, top, selected, onSelect }: {
             data-status={file.status}
             title={relative}
             onClick={() => onSelect(file.path)}
+            onContextMenu={(event) => {
+              event.preventDefault()
+              call('contextMenu', { path: file.path, kind: 'file' })
+            }}
           >
             <img className={styles.icon} src={iconFor(nameOf(file.path), false)} alt="" />
             <span className={styles.name}>{nameOf(file.path)}</span>

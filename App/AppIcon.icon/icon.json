@@ -1,6 +1,6 @@
 {
   "fill" : {
-    "automatic-gradient" : "extended-srgb:0.96078,0.96471,0.97255,1.00000"
+    "automatic-gradient" : "extended-srgb:0.90196,0.88235,0.83922,1.00000"
   },
   "groups" : [
     {
@@ -9,12 +9,7 @@
       "translucency" : { "enabled" : false, "value" : 0.5 }
     },
     {
-      "layers" : [ { "image-name" : "body.svg", "name" : "body" } ],
-      "shadow" : { "kind" : "neutral", "opacity" : 0.5 },
-      "translucency" : { "enabled" : false, "value" : 0.5 }
-    },
-    {
-      "layers" : [ { "image-name" : "frill.svg", "name" : "frill" } ],
+      "layers" : [ { "image-name" : "head.svg", "name" : "head" } ],
       "shadow" : { "kind" : "neutral", "opacity" : 0.5 },
       "translucency" : { "enabled" : false, "value" : 0.5 }
     }

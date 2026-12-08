@@ -56,6 +56,10 @@ export function Sidebar({ items, selected, home, tree, changes, onToggle, onOpen
             className={item === selected ? `${styles.item} ${styles.on}` : styles.item}
             title={item.path}
             onClick={() => call('select', item.path)}
+            onContextMenu={(event) => {
+              event.preventDefault()
+              call('contextMenu', { path: item.path, kind: 'item' })
+            }}
           >
             <span className={styles.itemIcon}>
               <img src={iconFor(item.kind === 'folder' ? '' : nameOf(item.path), item.kind === 'folder')} alt="" />

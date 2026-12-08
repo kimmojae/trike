@@ -112,6 +112,11 @@ enum Git {
         return Changes(top: top, files: files, patch: patch)
     }
 
+    /// The top folder of the repo holding `dir`, or nil outside git.
+    static func top(of dir: URL) -> String? {
+        run(["rev-parse", "--show-toplevel"], in: dir)
+    }
+
     /// The files under `dir` that git tracks or would (untracked but not ignored), relative
     /// to `dir`, or nil outside git.
     static func files(in dir: URL) -> [String]? {

@@ -39,6 +39,10 @@ export type State = {
   /** The system's recent items that still exist, newest first. */
   recents: Omit<Item, 'branch'>[]
   home: string
+  /** Code editors installed, in the order "Open in" offers them. */
+  editors: { id: string; name: string; path: string }[]
+  /** The editor "Open in" uses: the one opened with last. */
+  editor: string | null
   theme: Theme | null
   /** Rex's terminal font family. */
   codeFont: string | null
@@ -100,6 +104,8 @@ async function standIn(name: string): Promise<unknown> {
         selected: '/example/App.tsx',
         recents: [],
         home: '/example',
+        editors: [],
+        editor: null,
         theme: null,
         codeFont: null,
       } satisfies State

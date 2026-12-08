@@ -43,6 +43,15 @@ final class AppState {
         return Item(url: url, isFolder: isFolder, branch: isFolder ? Git.branch(at: url) : nil)
     }
 
+    /// Takes an item out of the list; the one beside it is picked if it was.
+    func close(_ path: String) {
+        guard let index = items.firstIndex(where: { $0.url.path == path }) else { return }
+        let wasSelected = items[index].url == selected
+        items.remove(at: index)
+        if wasSelected { selected = items.indices.contains(index) ? items[index].url : items.last?.url }
+        onChange?()
+    }
+
     func select(_ path: String) {
         guard let item = items.first(where: { $0.url.path == path }) else { return }
         selected = item.url
@@ -77,6 +86,8 @@ final class AppState {
                 return ["path": url.path, "kind": isFolder ? "folder" : "file"]
             },
             "home": NSHomeDirectory(),
+            "editors": Editors.all.map(\.json),
+            "editor": Editors.preferred?.id ?? NSNull(),
             "theme": theme?.json ?? NSNull(),
             "codeFont": RexThemes.terminalFont() ?? NSNull(),
         ]
