@@ -21,7 +21,10 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$(swift build -c "$config" --show-bin-path)/Trike" "$app/Contents/MacOS/Trike"
 cp App/Info.plist "$app/Contents/Info.plist"
-cp App/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+# The Icon Composer icon: Assets.car for the Liquid Glass look, AppIcon.icns for older macOS.
+xcrun actool App/AppIcon.icon --compile "$app/Contents/Resources" --platform macosx \
+  --minimum-deployment-target 14.0 --app-icon AppIcon \
+  --output-partial-info-plist "build/icon-info.plist" >/dev/null
 cp -R Sources/Trike/Resources/Web "$app/Contents/Resources/Web"
 codesign --force --sign - "$app"
 
