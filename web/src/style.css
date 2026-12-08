@@ -53,3 +53,12 @@ body {
 ::highlight(find-current) {
   background-color: rgb(var(--super-warning) / 0.6);
 }
+
+/* A light theme's warning colour is dark, made for text; under text it wants less. */
+:root[data-appearance='light'] ::highlight(find) {
+  background-color: rgb(var(--super-warning) / 0.15);
+}
+
+:root[data-appearance='light'] ::highlight(find-current) {
+  background-color: rgb(var(--super-warning) / 0.35);
+}
