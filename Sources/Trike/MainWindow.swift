@@ -4,7 +4,7 @@ import WebKit
 /// The one window: a web view over the whole window, under a transparent title bar, so the
 /// page draws the sidebar and the card and the traffic lights float over the sidebar.
 @MainActor
-final class MainWindow: NSObject, WKScriptMessageHandlerWithReply {
+final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDelegate {
     let window: NSWindow
     private let webView: TrikeWebView
     private let state: AppState
@@ -43,6 +43,7 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply {
         super.init()
 
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "trike")
+        webView.navigationDelegate = self
         state.onChange = { [weak self] in self?.send("state", self?.snapshot) }
         appearanceObservation = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.refreshTheme() }
@@ -54,12 +55,11 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply {
     private var snapshot: [String: Any] { state.snapshot(theme: theme) }
 
     /// `TRIKE_DEV_URL` (the Vite dev server) while developing, the built page otherwise.
+    private let pageURL = ProcessInfo.processInfo.environment["TRIKE_DEV_URL"].flatMap(URL.init(string:))
+        ?? WebSchemeHandler.indexURL
+
     private func load() {
-        if let dev = ProcessInfo.processInfo.environment["TRIKE_DEV_URL"], let url = URL(string: dev) {
-            webView.load(URLRequest(url: url))
-        } else {
-            webView.load(URLRequest(url: WebSchemeHandler.indexURL))
-        }
+        webView.load(URLRequest(url: pageURL))
     }
 
     /// Reads Rex's theme for the current appearance again and passes it on when it changed.
@@ -84,6 +84,21 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply {
                                     in: nil, in: .page)
     }
 
+    static func isExternal(_ url: URL) -> Bool {
+        ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "")
+    }
+
+    // MARK: Navigation
+
+    /// The page stays the app: anything that would load another page in the window goes to
+    /// the browser instead, or nowhere.
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        guard let url = action.request.url else { return .cancel }
+        if url.scheme == pageURL.scheme, url.host() == pageURL.host(), url.port == pageURL.port { return .allow }
+        if Self.isExternal(url) { NSWorkspace.shared.open(url) }
+        return .cancel
+    }
+
     // MARK: Calls from the page (`call(name, args)` in web/src/bridge.ts)
 
     func userContentController(_ controller: WKUserContentController,
@@ -104,6 +119,19 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply {
             return (content.json, nil)
         case "select":
             if let path = args as? String { state.select(path) }
+            return (nil, nil)
+        case "openFile":
+            // A link in a document to another file beside it.
+            guard let path = args as? String, FileManager.default.fileExists(atPath: path) else {
+                return (nil, "no such file")
+            }
+            state.open(URL(filePath: path))
+            return (nil, nil)
+        case "openURL":
+            guard let string = args as? String, let url = URL(string: string), Self.isExternal(url) else {
+                return (nil, "not a web link")
+            }
+            NSWorkspace.shared.open(url)
             return (nil, nil)
         case "dragRegions":
             webView.setDragRegions(args as? [String: Any] ?? [:])

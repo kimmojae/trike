@@ -49,3 +49,9 @@ export function languageFor(path: string): string | null {
   if (byExtension[ext]) return byExtension[ext]
   return known.has(ext) ? ext : null
 }
+
+/** The Shiki language for a Markdown code fence (```ts, ```Dockerfile), or null. */
+export function languageForFence(info: string): string | null {
+  const id = info.trim().split(/\s/)[0].toLowerCase()
+  return byExtension[id] ?? byName[id] ?? (known.has(id) ? id : null)
+}

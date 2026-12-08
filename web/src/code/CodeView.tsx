@@ -13,16 +13,16 @@ const PLAIN_AFTER_MS = 150
 export function CodeView({ path, text }: { path: string; text: string }) {
   const code = useMemo(() => text.replace(/\r\n?/g, '\n').replace(/\n$/, ''), [text])
   const lines = useMemo(() => code.split('\n'), [code])
-  const [colored, setColored] = useState<Token[][] | null>(() => cached(code, path))
+  const [colored, setColored] = useState<Token[][] | null>(() => cached(code, { path }))
   const [showPlain, setShowPlain] = useState(false)
 
   useEffect(() => {
-    const hit = cached(code, path)
+    const hit = cached(code, { path })
     setColored(hit)
     if (hit) return
     let current = true
     const timer = setTimeout(() => setShowPlain(true), PLAIN_AFTER_MS)
-    colorize(code, path).then((result) => {
+    colorize(code, { path }).then((result) => {
       if (!current) return
       clearTimeout(timer)
       if (result) setColored(result)

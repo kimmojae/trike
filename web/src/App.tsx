@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { call, on, type State } from './bridge'
-import { FilePane } from './FilePane'
+import { FilePane, isMarkdown, type View } from './FilePane'
 import { applyTheme } from './theme'
 import styles from './App.module.css'
 
@@ -17,6 +17,8 @@ function storedSidebarOpen() {
 export function App() {
   const [state, setState] = useState<State>({ items: [], selected: null, theme: null, codeFont: null })
   const [sidebarOpen, setSidebarOpen] = useState(storedSidebarOpen)
+  // Markdown shows rendered or as its source.
+  const [view, setView] = useState<View>('preview')
 
   useEffect(() => {
     try {
@@ -82,9 +84,19 @@ export function App() {
       <main className={styles.card}>
         <header className={styles.cardHeader} data-drag>
           <span className={styles.title}>{selected ? name(selected) : 'Trike'}</span>
+          {selected && isMarkdown(selected) && (
+            <div className={styles.segmented}>
+              <button className={view === 'preview' ? styles.on : undefined} title="보기" onClick={() => setView('preview')}>
+                <EyeIcon />
+              </button>
+              <button className={view === 'source' ? styles.on : undefined} title="원문" onClick={() => setView('source')}>
+                <CodeIcon />
+              </button>
+            </div>
+          )}
         </header>
         {selected ? (
-          <FilePane key={selected} path={selected} />
+          <FilePane key={selected} path={selected} view={view} />
         ) : (
           <p className={styles.empty}>열린 항목이 없어요. ⌘O로 파일이나 폴더를 열어요.</p>
         )}
@@ -100,6 +112,23 @@ function SidebarIcon() {
       <rect x="2" y="3.5" width="14" height="11" rx="2.5" />
       <path d="M7 3.5v11" />
       <path d="M3.9 6.3h1.4M3.9 8.3h1.4M3.9 10.3h1.4" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function EyeIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
+      <path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z" />
+      <circle cx="8" cy="8" r="2" />
+    </svg>
+  )
+}
+
+function CodeIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5" />
     </svg>
   )
 }

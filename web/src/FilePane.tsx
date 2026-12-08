@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react'
 import { call, type FileContent } from './bridge'
 import { CodeView } from './code/CodeView'
+import { MarkdownView } from './markdown/MarkdownView'
 import styles from './FilePane.module.css'
+
+export type View = 'preview' | 'source'
+
+export const isMarkdown = (path: string) => /\.(md|markdown|mdown|mkd)$/i.test(path)
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`
@@ -10,7 +15,7 @@ function formatSize(bytes: number) {
 }
 
 /** The card's body for one open item: where it is, then its contents. */
-export function FilePane({ path }: { path: string }) {
+export function FilePane({ path, view }: { path: string; view: View }) {
   const [content, setContent] = useState<FileContent | null>(null)
 
   useEffect(() => {
@@ -33,15 +38,19 @@ export function FilePane({ path }: { path: string }) {
         ))}
         <span className={styles.current}>{parts.at(-1)}</span>
       </div>
-      <div className={styles.body}>{content && <Contents path={path} content={content} />}</div>
+      <div className={styles.body}>{content && <Contents path={path} content={content} view={view} />}</div>
     </>
   )
 }
 
-function Contents({ path, content }: { path: string; content: FileContent }) {
+function Contents({ path, content, view }: { path: string; content: FileContent; view: View }) {
   switch (content.kind) {
     case 'text':
-      return <CodeView path={path} text={content.text} />
+      return isMarkdown(path) && view === 'preview' ? (
+        <MarkdownView path={path} text={content.text} />
+      ) : (
+        <CodeView path={path} text={content.text} />
+      )
     case 'folder':
       return <p className={styles.note}>폴더예요. 파일 트리는 곧 들어와요.</p>
     case 'binary':
