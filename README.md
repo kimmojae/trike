@@ -1,15 +1,71 @@
-# Trike
+<p align="center">
+  <img src=".github/assets/icon.png" width="128" alt="Trike">
+</p>
 
-Rex 옆에 두는 macOS 뷰어예요. 파일 트리와 코드, Markdown, git 변경, dev 서버 브라우저를 보여 줘요.
-Rex 레포뿐 아니라 아무 파일이나 폴더도 열 수 있어요.
+<h1 align="center">Trike</h1>
 
-아직 만드는 중이에요. 기획은 [docs/PLAN.md](docs/PLAN.md)에 있어요.
+<p align="center">
+  A native macOS viewer for code, Markdown, git changes and dev servers.<br>
+  Made to sit beside the Rex terminal while agents write the code.
+</p>
 
-## 개발
+<p align="center">
+  <img src="https://img.shields.io/badge/macOS-14%2B-black?logo=apple" alt="macOS 14+">
+  <img src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white" alt="Swift 6">
+  <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React">
+</p>
 
-Swift 껍데기(`Sources/Trike`) 위에 React 화면(`web/`)을 띄워요. 처음 한 번은 `cd web && npm install`을 해요.
+---
 
-- `scripts/bundle.sh`: 웹을 빌드하고 `build/Trike.app`을 만들어요. `release`를 주면 릴리스 빌드예요.
-- `bin/trike [경로 ...]`: Trike로 열어요. 경로가 없으면 지금 폴더를 열어요.
-- `scripts/dev.sh [경로 ...]`: Vite dev 서버에 붙여서 띄워요. `web/`을 고치면 바로 반영돼요. Swift를 고쳤으면 `scripts/bundle.sh`를 다시 돌려요.
-- 웹 인스펙터: 창에서 오른쪽 클릭 › 요소 검사
+## Features
+
+- **Files**: a file tree with git colours, tabs, and code highlighted by Shiki
+- **Markdown and HTML**: rendered, with a table of contents and the source a click away
+- **Changes**: every changed file's diff against HEAD, side by side or inline
+- **Browser**: the dev servers running in the folder, found with `lsof`
+- **Find**: ⌘P for files, ⌘F in a file, ⌘⇧F across the folder
+- **Live**: everything updates as files change on disk
+- **Rex's look**: Rex's 42 themes and its terminal font, light and dark
+
+Trike only views. It opens any file or folder, and hands editing to your code editor.
+
+## Shortcuts
+
+| Key | Action |
+| --- | --- |
+| ⌘O | Open a file or folder |
+| ⌘P | Go to file |
+| ⌘F / ⌘G | Find in file, next match |
+| ⌘⇧F | Find in folder |
+| ⌘⇧O | Show the folder of an open file |
+| ⌘1–9 | Switch between open items |
+| ⌘← | Fold the tree |
+| ⌃⌘S | Toggle the sidebar |
+| ⌘, | Settings |
+
+## Getting started
+
+Trike isn't released yet. Build it from source with Xcode's command-line tools and Node:
+
+```sh
+git clone git@github.com:kimmojae/trike.git
+cd trike
+(cd web && npm install)
+scripts/bundle.sh          # builds build/Trike.app
+bin/trike ~/some/project   # opens a folder, or the current one with no path
+```
+
+To open a Rex pane's folder with a key, add an action to `~/.config/rex/init.lua` that runs `open -b dev.kimmojae.trike <cwd>`.
+
+## Development
+
+Trike is a thin Swift shell (`Sources/Trike`) around one web view. The whole interface is React, Vite and TypeScript (`web/`).
+
+- `scripts/dev.sh [path]`: runs Trike against the Vite dev server, so changes under `web/` show at once
+- `scripts/bundle.sh [release]`: builds the web page and the app
+- `scripts/make-icon.sh`: makes the app icon from the logo in `App/Logo`
+- Right-click › Inspect Element opens the Web Inspector
+
+---
+
+<p align="center"><sub>Trike is short for Triceratops: Rex's companion, with one horn for each mode.</sub></p>

@@ -4,3 +4,5 @@
 build/
 web/node_modules/
 Sources/Trike/Resources/Web/
+.vscode/
+docs/
