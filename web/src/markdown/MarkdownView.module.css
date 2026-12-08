@@ -21,6 +21,9 @@
   overflow: auto;
   padding: 24px 12px;
   border-left: 1px solid rgb(var(--super-border));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 /* Too narrow for both: the document wins. */

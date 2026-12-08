@@ -7,6 +7,8 @@ import { Empty } from './Empty'
 import { ChangeList, Stat } from './changes/ChangeList'
 import type { DiffStyle } from './changes/DiffView'
 import { useChanges } from './changes/useChanges'
+import { BrowserBar, BrowserPage } from './browser/Browser'
+import { useBrowser } from './browser/useBrowser'
 import { applyTheme } from './theme'
 import styles from './App.module.css'
 
@@ -132,8 +134,11 @@ export function App() {
   const file = selected?.kind === 'file' ? selected.path : (tree?.file ?? null)
   const repo = root && selected?.branch ? root : null
   const changes = useChanges(repo)
-  const mode: Mode = repo ? (modes[repo] ?? 'files') : 'files'
-  const setMode = (next: Mode) => repo && setModes((all) => ({ ...all, [repo]: next }))
+  // Changes need a repo; the browser only a folder.
+  const saved = root ? modes[root] : undefined
+  const mode: Mode = saved === 'browser' || (saved === 'changes' && repo) ? saved : 'files'
+  const setMode = (next: Mode) => root && setModes((all) => ({ ...all, [root]: next }))
+  const browser = useBrowser(root, mode === 'browser')
   useEffect(() => setDiffTarget(null), [repo])
 
   const updateTree = (change: (tree: TreeState) => TreeState) => {
@@ -204,7 +209,9 @@ export function App() {
 
       <main className={dropHover ? `${styles.card} ${styles.dropHover}` : styles.card}>
         <header className={styles.cardHeader} data-drag>
-          {mode === 'changes' ? (
+          {mode === 'browser' ? (
+            <BrowserBar state={browser.state} ports={browser.ports ?? []} go={browser.go} />
+          ) : mode === 'changes' ? (
             <span className={styles.title}>
               {changes ? `${changes.files.length} ${changes.files.length === 1 ? 'change' : 'changes'}` : ''}
               {changes && (
@@ -249,23 +256,41 @@ export function App() {
                 </button>
               </div>
             )}
-            {repo && (
+            {root && (
               <>
-                <span className={styles.separator} />
+                {mode !== 'browser' && <span className={styles.separator} />}
                 <div className={styles.segmented}>
                   <button className={mode === 'files' ? styles.on : undefined} title="Files" onClick={() => setMode('files')}>
                     <FileIcon />
                   </button>
-                  <button className={mode === 'changes' ? styles.on : undefined} title="Changes" onClick={() => setMode('changes')}>
-                    <BranchIcon />
-                    {!!changes?.files.length && <b className={styles.badge}>{changes.files.length}</b>}
+                  {repo && (
+                    <button className={mode === 'changes' ? styles.on : undefined} title="Changes" onClick={() => setMode('changes')}>
+                      <BranchIcon />
+                      {!!changes?.files.length && <b className={styles.badge}>{changes.files.length}</b>}
+                    </button>
+                  )}
+                  <button className={mode === 'browser' ? styles.on : undefined} title="Browser" onClick={() => setMode('browser')}>
+                    <GlobeIcon />
                   </button>
                 </div>
               </>
             )}
+            {mode === 'browser' && (
+              <div className={styles.segmented}>
+                <button
+                  title="Open in Default Browser"
+                  disabled={!browser.state?.url}
+                  onClick={() => browser.state?.url && call('openURL', browser.state.url)}
+                >
+                  <ExternalIcon />
+                </button>
+              </div>
+            )}
           </div>
         </header>
-        {mode === 'changes' ? (
+        {mode === 'browser' && root ? (
+          <BrowserPage key={root} root={root} state={browser.state} ports={browser.ports} go={browser.go} />
+        ) : mode === 'changes' ? (
           changes &&
           (changes.files.length ? (
             <Suspense>
@@ -291,7 +316,7 @@ export function App() {
   )
 }
 
-type Mode = 'files' | 'changes'
+type Mode = 'files' | 'changes' | 'browser'
 
 // The diff renderer is large; it loads the first time a repo's changes are shown.
 const DiffView = lazy(() => import('./changes/DiffView').then((m) => ({ default: m.DiffView })))
@@ -312,6 +337,24 @@ function BranchIcon() {
       <circle cx="4.5" cy="12.5" r="1.5" />
       <circle cx="11.5" cy="5.5" r="1.5" />
       <path d="M4.5 5v6M11.5 7c0 2.5-7 1.5-7 4" />
+    </svg>
+  )
+}
+
+function GlobeIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
+      <circle cx="8" cy="8" r="6" />
+      <path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12" />
+    </svg>
+  )
+}
+
+function ExternalIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3">
+      <rect x="2" y="2" width="12" height="12" rx="3" />
+      <path d="M6.5 9.5l4-4M7 5.5h3.5V9" />
     </svg>
   )
 }

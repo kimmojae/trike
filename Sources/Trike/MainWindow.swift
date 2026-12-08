@@ -7,6 +7,7 @@ import WebKit
 final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDelegate {
     let window: NSWindow
     private let webView: TrikeWebView
+    private let browsers: Browsers
     private let state: AppState
     private var theme: RexTheme?
     /// Events go out only after the page said hello; until then it reads the state itself.
@@ -22,6 +23,7 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         webView.isInspectable = true
         // Let the window colour show until the page paints, instead of a white flash.
         webView.setValue(false, forKey: "drawsBackground")
+        browsers = Browsers(host: webView)
 
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -49,6 +51,7 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
             NSApp.activate()
         }
         webView.onDropHover = { [weak self] hover in self?.send("dropHover", hover) }
+        browsers.onState = { [weak self] state in self?.send("browser", state) }
         state.onChange = { [weak self] in self?.send("state", self?.snapshot) }
         appearanceObservation = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.refreshTheme() }
@@ -131,6 +134,23 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         case "gitStatus":
             guard let path = args as? String else { return (nil, "gitStatus needs a path") }
             return (await Task.detached { Git.status(at: URL(filePath: path)) }.value, nil)
+        case "devPorts":
+            guard let path = args as? String else { return (nil, "devPorts needs a path") }
+            return (await Task.detached { DevServers.ports(in: path) }.value.map(\.json), nil)
+        case "browserShow":
+            guard let a = args as? [String: Any], let key = a["key"] as? String,
+                  let r = a["rect"] as? [String: Double] else { return (nil, "browserShow needs a key and a rect") }
+            let rect = CGRect(x: r["x"] ?? 0, y: r["y"] ?? 0, width: r["width"] ?? 0, height: r["height"] ?? 0)
+            browsers.show(key: key, rect: rect, url: a["url"] as? String)
+            return (nil, nil)
+        case "browserHide":
+            browsers.hide()
+            return (nil, nil)
+        case "browserGo":
+            guard let a = args as? [String: Any], let key = a["key"] as? String, let action = a["action"] as? String
+            else { return (nil, "browserGo needs a key and an action") }
+            browsers.go(key: key, action: action, url: a["url"] as? String)
+            return (nil, nil)
         case "gitChanges":
             guard let path = args as? String else { return (nil, "gitChanges needs a path") }
             return (await Task.detached { Git.changes(at: URL(filePath: path)) }.value?.json, nil)

@@ -1,0 +1,146 @@
+/* The browser's controls in the card header, as in the Doop design (screen 4). */
+.bar {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 4px;
+}
+
+.button {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: rgb(var(--super-text-secondary));
+}
+
+.button:hover:not(:disabled) {
+  background: var(--super-hover);
+  color: rgb(var(--super-text));
+}
+
+.button:disabled {
+  color: rgb(var(--super-text-tertiary));
+  opacity: 0.5;
+}
+
+.button svg {
+  width: 15px;
+  height: 15px;
+}
+
+.address {
+  flex: 0 1 360px;
+  min-width: 120px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 8px 0 4px;
+  padding: 0 10px;
+  border-radius: 7px;
+  background: rgb(var(--super-raised));
+  color: rgb(var(--super-text-tertiary));
+}
+
+.address svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+
+.address input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font: 12px var(--code-font, ui-monospace), ui-monospace, monospace;
+  color: rgb(var(--super-text));
+  user-select: text;
+}
+
+.address input::placeholder {
+  color: rgb(var(--super-text-tertiary));
+}
+
+/* A dev server running in the folder (PortChip). */
+.port {
+  flex: none;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 4px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: rgb(var(--super-raised));
+  font: 600 11px var(--code-font, ui-monospace), ui-monospace, monospace;
+  color: rgb(var(--super-text));
+}
+
+.port:hover {
+  border-color: rgb(var(--super-border-strong));
+}
+
+.port.on {
+  border-color: var(--super-accent);
+  background: var(--super-accent-dim);
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(var(--super-success));
+}
+
+.portName {
+  font-weight: 400;
+  color: rgb(var(--super-text-tertiary));
+}
+
+/* The shell lays its web view over this. */
+.page {
+  flex: 1;
+  min-height: 0;
+}
+
+.message {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  color: rgb(var(--super-text-secondary));
+}
+
+.message p {
+  margin: 0;
+}
+
+.message button {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid rgb(var(--super-border));
+  border-radius: 7px;
+  background: none;
+  font: inherit;
+  color: rgb(var(--super-text));
+}
+
+.message button:hover {
+  background: var(--super-hover);
+}

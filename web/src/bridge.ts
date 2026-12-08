@@ -19,6 +19,20 @@ export type Change = { path: string; status: 'modified' | 'added' | 'deleted' | 
 /** What changed in a repo against HEAD: the files and one patch of them, paths relative to `top`. */
 export type Changes = { top: string; files: Change[]; patch: string }
 
+/** A port a program running in the open folder listens on, such as a dev server, from `devPorts`. */
+export type DevPort = { port: number; name: string }
+
+/** Where a folder's browser is, sent as the page in it moves. */
+export type BrowserState = {
+  key: string
+  url: string | null
+  title: string | null
+  loading: boolean
+  canGoBack: boolean
+  canGoForward: boolean
+  error: string | null
+}
+
 export type State = {
   items: Item[]
   selected: string | null
@@ -40,6 +54,7 @@ type Events = {
   toggleSidebar: null
   closeTab: null
   dropHover: boolean
+  browser: BrowserState
 }
 
 type Handler<T> = (payload: T) => void
