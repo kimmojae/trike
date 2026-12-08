@@ -33,6 +33,12 @@ enum RexThemes {
         return all.first { $0.id == id } ?? all.first { $0.appearance == (dark ? "dark" : "light") }
     }
 
+    /// The font Rex's terminal uses, so code here reads the same.
+    static func terminalFont() -> String? {
+        CFPreferencesAppSynchronize(rexBundleID as CFString)
+        return CFPreferencesCopyAppValue("Workspace.terminalFontName" as CFString, rexBundleID as CFString) as? String
+    }
+
     private static func load() -> [RexTheme] {
         guard let rex = NSWorkspace.shared.urlForApplication(withBundleIdentifier: rexBundleID) else { return [] }
         let url = rex.appending(path: "Contents/Resources/SuperUI_SuperDesignTokens.bundle/Contents/Resources/themes.json")

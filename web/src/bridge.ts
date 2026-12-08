@@ -8,7 +8,13 @@ export type State = {
   items: string[]
   selected: string | null
   theme: Theme | null
+  /** Rex's terminal font family. */
+  codeFont: string | null
 }
+
+export type FileContent =
+  | { kind: 'text'; size: number; text: string }
+  | { kind: 'binary' | 'tooLarge' | 'folder' | 'missing'; size: number }
 
 type Events = {
   state: State
@@ -51,9 +57,9 @@ export const inShell = !!window.webkit?.messageHandlers.trike
 async function standIn(name: string): Promise<unknown> {
   switch (name) {
     case 'hello':
-      return { items: ['~/Dev/example'], selected: '~/Dev/example', theme: null } satisfies State
-    case 'ping':
-      return 'pong (브라우저)'
+      return { items: ['/example/App.tsx'], selected: '/example/App.tsx', theme: null, codeFont: null } satisfies State
+    case 'readFile':
+      return { kind: 'text', size: 0, text: "import { useState } from 'react'\n\n// 브라우저에서 띄운 예시예요.\nexport function Counter() {\n  const [n, setN] = useState(0)\n  return <button onClick={() => setN(n + 1)}>{n}</button>\n}\n" } satisfies FileContent
     default:
       return null
   }

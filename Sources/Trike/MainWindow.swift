@@ -98,6 +98,10 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply {
             return (snapshot, nil)
         case "ping":
             return ("pong", nil)
+        case "readFile":
+            guard let path = args as? String else { return (nil, "readFile needs a path") }
+            let content = await Task.detached { FileReader.read(path) }.value
+            return (content.json, nil)
         case "select":
             if let path = args as? String { state.select(path) }
             return (nil, nil)

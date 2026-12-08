@@ -27,6 +27,7 @@ final class AppState {
             "items": items.map(\.path),
             "selected": selected?.path ?? NSNull(),
             "theme": theme?.json ?? NSNull(),
+            "codeFont": RexThemes.terminalFont() ?? NSNull(),
         ]
     }
 }

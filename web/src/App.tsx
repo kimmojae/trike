@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { call, inShell, on, type State } from './bridge'
+import { call, on, type State } from './bridge'
+import { FilePane } from './FilePane'
 import { applyTheme } from './theme'
 import styles from './App.module.css'
 
@@ -14,8 +15,7 @@ function storedSidebarOpen() {
 }
 
 export function App() {
-  const [state, setState] = useState<State>({ items: [], selected: null, theme: null })
-  const [pong, setPong] = useState('')
+  const [state, setState] = useState<State>({ items: [], selected: null, theme: null, codeFont: null })
   const [sidebarOpen, setSidebarOpen] = useState(storedSidebarOpen)
 
   useEffect(() => {
@@ -38,14 +38,19 @@ export function App() {
       applyTheme(theme)
     })
     call<State>('hello').then(show)
-    call<string>('ping').then(setPong)
     return () => {
       offState()
       offTheme()
     }
   }, [])
 
-  const { items, selected, theme } = state
+  useEffect(() => {
+    const root = document.documentElement.style
+    if (state.codeFont) root.setProperty('--code-font', JSON.stringify(state.codeFont))
+    else root.removeProperty('--code-font')
+  }, [state.codeFont])
+
+  const { items, selected } = state
 
   return (
     <div className={sidebarOpen ? styles.window : `${styles.window} ${styles.collapsed}`}>
@@ -78,19 +83,11 @@ export function App() {
         <header className={styles.cardHeader} data-drag>
           <span className={styles.title}>{selected ? name(selected) : 'Trike'}</span>
         </header>
-        <div className={styles.cardBody}>
-          {selected ? (
-            <p className={styles.path}>{selected}</p>
-          ) : (
-            <p className={styles.muted}>열린 항목이 없어요. ⌘O로 파일이나 폴더를 열어요.</p>
-          )}
-          <dl className={styles.facts}>
-            <dt>다리</dt>
-            <dd>{pong || '…'}</dd>
-            <dt>테마</dt>
-            <dd>{theme ? `${theme.name} (${theme.id})` : inShell ? '없음' : '브라우저'}</dd>
-          </dl>
-        </div>
+        {selected ? (
+          <FilePane key={selected} path={selected} />
+        ) : (
+          <p className={styles.empty}>열린 항목이 없어요. ⌘O로 파일이나 폴더를 열어요.</p>
+        )}
       </main>
     </div>
   )

@@ -9,5 +9,7 @@ export default defineConfig({
     outDir: '../Sources/Trike/Resources/Web',
     emptyOutDir: true,
   },
+  // An ES module worker can split, so each grammar stays its own chunk loaded on demand.
+  worker: { format: 'es' },
   server: { port: 5173, strictPort: true },
 })
