@@ -31,8 +31,3 @@
   overflow: auto;
 }
 
-.note {
-  margin: 0;
-  padding: 16px;
-  color: rgb(var(--super-text-secondary));
-}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { call, type BrowserState, type DevPort } from '../bridge'
 import { toAddress } from './useBrowser'
 import { useOverlay } from '../useOverlay'
+import { FadedLogo } from '../Empty'
 import type { Tab } from './useTabs'
 import styles from './Browser.module.css'
 import tabStyles from '../Tabs.module.css'
@@ -106,7 +107,8 @@ export function BrowserPage({ viewKey, home, state, go, covered, blank }: {
     one click from opening in it. */
 export function DevServers({ ports, onOpen }: { ports: DevPort[]; onOpen: (url: string) => void }) {
   return (
-    <div className={styles.message}>
+    <div className={`${styles.message} ${styles.newTab}`}>
+      <FadedLogo />
       {ports.length ? (
         <div className={styles.servers}>
           <div className={styles.serversHeader}>Dev servers in this folder</div>

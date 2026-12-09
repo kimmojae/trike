@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { on } from './bridge'
 import { fileURL, formatSize } from './files'
+import { Notice } from './Notice'
 import styles from './ImageView.module.css'
+import { ImageOff } from 'lucide-react'
 
 export const isImage = (path: string) => /\.(png|jpe?g|gif|webp|avif|bmp|ico|tiff?|heic|svg)$/i.test(path)
 
@@ -17,7 +19,7 @@ export function ImageView({ path, size }: { path: string; size: number | null })
 
   const src = fileURL(path, 'file', version)
 
-  if (failed) return <p className={styles.note}>Can’t show this image.</p>
+  if (failed) return <Notice icon={<ImageOff />} title="Can’t show this image" detail="The file may be damaged, or in a format WebKit can’t draw." reveal={path} />
 
   return (
     <div className={styles.view}>

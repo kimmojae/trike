@@ -16,7 +16,7 @@ import {
   Rows2 as UnifiedIcon,
 } from 'lucide-react'
 import { QuickOpen } from './QuickOpen'
-import { Empty, FolderEmpty } from './Empty'
+import { ChangesEmpty, Empty, FolderEmpty } from './Empty'
 import { ChangeList, Stat } from './changes/ChangeList'
 import type { DiffStyle } from './changes/DiffView'
 import { useChanges } from './changes/useChanges'
@@ -582,7 +582,7 @@ export function App() {
               />
             </Suspense>
           ) : (
-            <p className={styles.empty}>No changes against HEAD.</p>
+            <ChangesEmpty branch={selected?.branch ?? null} />
           ))
         ) : file ? (
           <FilePane

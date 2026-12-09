@@ -1,0 +1,57 @@
+/* A file the card can't show: centred as the empty cards are, without their logo. */
+.notice {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 24px 72px;
+  text-align: center;
+}
+
+.icon {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 16px;
+  border-radius: 14px;
+  background: rgb(var(--super-raised));
+  color: rgb(var(--super-text-secondary));
+}
+
+.icon svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 1.5;
+}
+
+.title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: rgb(var(--super-text));
+}
+
+.detail {
+  margin: 6px 0 0;
+  max-width: 360px;
+  font-size: 13px;
+  color: rgb(var(--super-text-secondary));
+}
+
+.action {
+  height: 28px;
+  margin-top: 18px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: rgb(var(--super-raised));
+  font: inherit;
+  font-size: 13px;
+  color: rgb(var(--super-text));
+}
+
+.action:hover {
+  background: var(--super-hover);
+}

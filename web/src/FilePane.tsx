@@ -10,6 +10,8 @@ import { ImageView, isImage } from './ImageView'
 import { QuickLook, isQuickLook } from './QuickLook'
 import { AudioView, isAudio } from './AudioView'
 import { formatSize } from './files'
+import { Notice } from './Notice'
+import { FileQuestion, FileText, FileX, Folder } from 'lucide-react'
 import styles from './FilePane.module.css'
 
 export type View = 'preview' | 'source'
@@ -119,12 +121,14 @@ function Contents({ path, content, view, onOpenFile }: {
         <CodeView path={path} text={content.text} />
       )
     case 'folder':
-      return <p className={styles.note}>This is a folder.</p>
+      return <Notice icon={<Folder />} title="This is a folder" reveal={path} />
     case 'binary':
-      return <p className={styles.note}>Not a text file ({formatSize(content.size)}).</p>
+      return <Notice icon={<FileQuestion />} title="Not a text file" detail={formatSize(content.size)} reveal={path} />
     case 'tooLarge':
-      return <p className={styles.note}>Too large to show ({formatSize(content.size)}).</p>
+      return (
+        <Notice icon={<FileText />} title="Too large to show" detail={`${formatSize(content.size)}, past the 5 MB Trike shows.`} reveal={path} />
+      )
     case 'missing':
-      return <p className={styles.note}>Can’t read this file. It may have been moved or deleted.</p>
+      return <Notice icon={<FileX />} title="Can’t read this file" detail="It may have been moved or deleted." />
   }
 }

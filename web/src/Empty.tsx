@@ -14,13 +14,18 @@ const SHORTCUTS: [string, string][] = [
   ['Settings', '⌘,'],
 ]
 
+/** The logo faded to the theme, atop the card when there is nothing to show. */
+export function FadedLogo() {
+  return <img className={styles.logo} src="logo.png" alt="" />
+}
+
 /** The card of a folder with no file picked, as VS Code's: the logo faded, and the keys to
     get going. */
 export function FolderEmpty() {
   return (
     <div className={styles.empty}>
       <div className={styles.watermark}>
-        <img src="logo.png" alt="" />
+        <FadedLogo />
         <dl>
           {SHORTCUTS.map(([action, key]) => (
             <div key={action}>
@@ -29,6 +34,21 @@ export function FolderEmpty() {
             </div>
           ))}
         </dl>
+      </div>
+    </div>
+  )
+}
+
+/** Changes mode's card when the working tree is as HEAD has it. */
+export function ChangesEmpty({ branch }: { branch: string | null }) {
+  return (
+    <div className={styles.empty}>
+      <div className={styles.watermark}>
+        <FadedLogo />
+        <p className={styles.title}>No changes</p>
+        <p className={styles.detail}>
+          Everything matches HEAD{branch && <> on <code>{branch}</code></>}.
+        </p>
       </div>
     </div>
   )
