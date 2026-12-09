@@ -20,7 +20,9 @@ import { Empty } from './Empty'
 import { ChangeList, Stat } from './changes/ChangeList'
 import type { DiffStyle } from './changes/DiffView'
 import { useChanges } from './changes/useChanges'
-import { BrowserBar, BrowserPage } from './browser/Browser'
+import { BrowserBar, BrowserPage, BrowserTabs } from './browser/Browser'
+import { useTabs } from './browser/useTabs'
+import browserStyles from './browser/Browser.module.css'
 import { toURL, useBrowser } from './browser/useBrowser'
 import { isCanvas, openCanvasNamed, repoCanvas } from './browser/doop'
 import { FolderSearch } from './search/FolderSearch'
@@ -296,7 +298,10 @@ export function App() {
   const saved = root ? modes[root] : undefined
   const mode: Mode = saved === 'browser' || (saved === 'changes' && repo) || (saved === 'design' && doop) ? saved : 'files'
   const setMode = (next: Mode) => root && setModes((all) => ({ ...all, [root]: next }))
-  const browser = useBrowser(root, mode === 'browser', root)
+  // The browser: the folder's dev servers, and tabs of pages (its servers, or anything else).
+  const ports = useBrowser(null, mode === 'browser', root).ports
+  const tabs = useTabs(root, mode === 'browser', ports)
+  const [addressFocus, setAddressFocus] = useState(0)
   // Design mode: the folder's Doop canvases, in a web view of its own beside the browser's.
   const designKey = root ? `design:${root}` : null
   const design = useBrowser(designKey, mode === 'design')
@@ -333,7 +338,8 @@ export function App() {
     for (const url of webQueue) {
       const isDoop = !!doop && url.startsWith(new URL(doop).origin)
       setMode(isDoop ? 'design' : 'browser')
-      call('browserGo', { key: isDoop ? `design:${root}` : root, action: 'load', url })
+      if (isDoop) call('browserGo', { key: `design:${root}`, action: 'load', url })
+      else tabs.open(url)
     }
     setWebQueue([])
   }, [webQueue, root])
@@ -366,7 +372,8 @@ export function App() {
   // ⌘W closes the tab shown, and the window once no tab is left.
   const closeTab = useRef(() => {})
   closeTab.current = () => {
-    if (tree?.file) updateTree((t) => close(t, t.file!))
+    if (mode === 'browser' && tabs.current) tabs.close(tabs.current.id)
+    else if (tree?.file) updateTree((t) => close(t, t.file!))
     else call('closeWindow')
   }
   useEffect(() => on('closeTab', () => closeTab.current()), [])
@@ -438,7 +445,21 @@ export function App() {
       <main className={dropHover ? `${styles.card} ${styles.dropHover}` : styles.card}>
         <header className={styles.cardHeader} data-drag>
           {mode === 'browser' ? (
-            <BrowserBar state={browser.state} ports={browser.ports ?? []} go={browser.go} />
+            <BrowserTabs
+              tabs={tabs.tabs}
+              current={tabs.current?.id ?? null}
+              titleOf={(tab) => {
+                const s = tabs.stateOf(tab.id)
+                const url = s?.url ?? tab.url
+                return s?.title || (url ? url.replace(/^https?:\/\//, '') : 'New Tab')
+              }}
+              onSelect={tabs.select}
+              onClose={tabs.close}
+              onAdd={() => {
+                tabs.add()
+                setAddressFocus((n) => n + 1)
+              }}
+            />
           ) : mode === 'design' ? (
             <BrowserBar state={design.state} ports={[]} go={design.go} />
           ) : mode === 'changes' ? (
@@ -524,9 +545,9 @@ export function App() {
               <div className={styles.segmented}>
                 <button
                   title="Open in Default Browser"
-                  disabled={!(mode === 'design' ? design : browser).state?.url}
+                  disabled={!(mode === 'design' ? design : tabs).state?.url}
                   onClick={() => {
-                    const url = (mode === 'design' ? design : browser).state?.url
+                    const url = (mode === 'design' ? design : tabs).state?.url
                     if (url) call('openURL', url)
                   }}
                 >
@@ -537,21 +558,32 @@ export function App() {
           </div>
         </header>
         {mode === 'browser' && root ? (
-          <BrowserPage
-            key={root}
-            viewKey={root}
-            state={browser.state}
-            ports={browser.ports}
-            go={browser.go}
-            covered={paletteOpen}
-          />
+          <>
+            <div className={browserStyles.row}>
+              <BrowserBar state={tabs.state} ports={ports ?? []} go={tabs.go} onPort={tabs.open} focus={addressFocus} />
+            </div>
+            {tabs.current && tabs.currentKey ? (
+              <BrowserPage
+                key={tabs.currentKey}
+                viewKey={tabs.currentKey}
+                home={tabs.current.url}
+                state={tabs.state}
+                go={tabs.go}
+                covered={paletteOpen}
+                empty="Type an address or search above, or pick a dev server."
+              />
+            ) : (
+              <p className={styles.empty}>
+                {ports?.length ? 'Pick a dev server above, or open a tab.' : 'No dev server is running in this folder. Open a tab to browse.'}
+              </p>
+            )}
+          </>
         ) : mode === 'design' && root && designKey && doop && root in named ? (
           <BrowserPage
             key={designKey}
             viewKey={designKey}
             home={named[root] ?? designHome[root] ?? doop}
             state={design.state}
-            ports={null}
             go={design.go}
             covered={paletteOpen}
           />

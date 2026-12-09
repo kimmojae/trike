@@ -31,7 +31,17 @@ export function useBrowser(key: string | null, active: boolean, root: string | n
   return { state: key ? (states[key] ?? null) : null, ports, go }
 }
 
-/** What someone typed in the address bar as a URL: `5173` and `localhost:5173` mean the dev server. */
+/** What someone typed in the address bar: an address as `toURL` reads it, or else words to search
+    the web for. */
+export function toAddress(text: string): string | null {
+  const value = text.trim()
+  if (!value) return null
+  const looksLikeAddress = /^\d+$/.test(value) || /^[a-z][a-z0-9+.-]*:\/\//i.test(value) ||
+    (!/\s/.test(value) && (/^localhost(:\d+)?(\/|$)/i.test(value) || /^[\w-]+(\.[\w-]+)+(:\d+)?(\/|$)/.test(value)))
+  return looksLikeAddress ? toURL(value) : `https://www.google.com/search?q=${encodeURIComponent(value)}`
+}
+
+/** Text as a URL: `5173` and `localhost:5173` mean the dev server. */
 export function toURL(text: string): string | null {
   const value = text.trim()
   if (!value || /\s/.test(value)) return null

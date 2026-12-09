@@ -188,6 +188,10 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         case "browserHide":
             browsers.hide()
             return (nil, nil)
+        case "browserClose":
+            guard let key = args as? String else { return (nil, "browserClose needs a key") }
+            browsers.close(key: key)
+            return (nil, nil)
         case "browserGo":
             guard let a = args as? [String: Any], let key = a["key"] as? String, let action = a["action"] as? String
             else { return (nil, "browserGo needs a key and an action") }

@@ -11,7 +11,7 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
     private var errors: [String: String] = [:]
     private var requested: [String: URL] = [:]
     private var readAccess: [String: URL] = [:]
-    private var observations: [NSKeyValueObservation] = []
+    private var observations: [String: [NSKeyValueObservation]] = [:]
     /// Tells the page where a folder's browser is: its address, title, history and errors.
     var onState: ((_ state: [String: Any]) -> Void)?
 
@@ -33,6 +33,15 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     func hide() {
         views.values.forEach { $0.isHidden = true }
+    }
+
+    /// Lets go of the browser of `key`, a tab closed, and its page.
+    func close(key: String) {
+        views.removeValue(forKey: key)?.removeFromSuperview()
+        observations[key] = nil
+        errors[key] = nil
+        requested[key] = nil
+        readAccess[key] = nil
     }
 
     func go(key: String, action: String, url: String?) {
@@ -99,7 +108,7 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
             : [.layerMinXMinYCorner, .layerMaxXMinYCorner]
         host?.addSubview(view)
         views[key] = view
-        observations += [
+        observations[key] = [
             watch(view, \.url, key), watch(view, \.title, key), watch(view, \.isLoading, key),
             watch(view, \.canGoBack, key), watch(view, \.canGoForward, key),
         ]

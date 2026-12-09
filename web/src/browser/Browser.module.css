@@ -144,3 +144,39 @@
 .message button:hover {
   background: var(--super-hover);
 }
+
+/* The row under the header with the picked tab's address, where a file's crumbs would be. */
+.row {
+  height: 38px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 8px 0 4px;
+  border-bottom: 1px solid rgb(var(--super-border));
+}
+
+.tabTitle {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.addTab {
+  flex: none;
+  align-self: center;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: rgb(var(--super-text-tertiary));
+}
+
+.addTab:hover {
+  background: var(--super-hover);
+  color: rgb(var(--super-text));
+}
