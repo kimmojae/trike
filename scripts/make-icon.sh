@@ -64,5 +64,7 @@ tmp=$(mktemp -d)
 xcrun actool "$out" --compile "$tmp" --platform macosx --minimum-deployment-target 14.0 \
   --app-icon AppIcon --output-partial-info-plist "$tmp/info.plist" >/dev/null
 sips -s format png -Z 128 "$tmp/AppIcon.icns" --out web/public/app-icon.png >/dev/null
+# The faded logo of a folder's empty card.
+sips -Z 256 App/Logo/triceratops.png --out web/public/logo.png >/dev/null
 rm -rf "$tmp"
 echo "$out"

@@ -148,3 +148,47 @@
   color: rgb(var(--super-text-secondary));
   user-select: text;
 }
+
+/* A folder's empty card: the logo faded to the theme, the keys below. */
+.watermark {
+  margin: auto 0;
+  padding-bottom: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.watermark img {
+  width: 112px;
+  height: 112px;
+  margin-bottom: 28px;
+  filter: grayscale(1);
+  opacity: 0.32;
+  -webkit-user-drag: none;
+}
+
+.watermark dl {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.watermark dl div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 32px;
+  font-size: 13px;
+}
+
+.watermark dt {
+  text-align: right;
+  color: rgb(var(--super-text-tertiary));
+}
+
+.watermark dd {
+  margin: 0;
+  min-width: 56px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  color: rgb(var(--super-text-secondary));
+}

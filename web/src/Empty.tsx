@@ -6,6 +6,34 @@ import { File, Folder } from 'lucide-react'
 
 const RECENTS = 5
 
+const SHORTCUTS: [string, string][] = [
+  ['Go to File', '⌘P'],
+  ['Find in Folder', '⌘⇧F'],
+  ['Switch Open Items', '⌘1–9'],
+  ['Toggle Sidebar', '⌃⌘S'],
+  ['Settings', '⌘,'],
+]
+
+/** The card of a folder with no file picked, as VS Code's: the logo faded, and the keys to
+    get going. */
+export function FolderEmpty() {
+  return (
+    <div className={styles.empty}>
+      <div className={styles.watermark}>
+        <img src="logo.png" alt="" />
+        <dl>
+          {SHORTCUTS.map(([action, key]) => (
+            <div key={action}>
+              <dt>{action}</dt>
+              <dd>{key}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </div>
+  )
+}
+
 /** The card when nothing is open: ways to open something, then the recent items. */
 export function Empty({ recents, home }: { recents: Omit<Item, 'branch'>[]; home: string }) {
   const [all, setAll] = useState(false)

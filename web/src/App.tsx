@@ -16,7 +16,7 @@ import {
   Rows2 as UnifiedIcon,
 } from 'lucide-react'
 import { QuickOpen } from './QuickOpen'
-import { Empty } from './Empty'
+import { Empty, FolderEmpty } from './Empty'
 import { ChangeList, Stat } from './changes/ChangeList'
 import type { DiffStyle } from './changes/DiffView'
 import { useChanges } from './changes/useChanges'
@@ -597,7 +597,7 @@ export function App() {
             onOpenFile={openFile}
           />
         ) : selected ? (
-          <p className={styles.empty}>Pick a file in the sidebar.</p>
+          <FolderEmpty />
         ) : (
           <Empty recents={state.recents} home={state.home} />
         )}
