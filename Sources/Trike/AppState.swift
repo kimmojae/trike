@@ -13,20 +13,34 @@ final class AppState {
     private(set) var items: [Item] = []
     private(set) var selected: URL?
     var onChange: (() -> Void)?
+    /// A path inside an open folder to show in its tree: the folder, the path, whether the
+    /// path is a folder.
+    var onReveal: ((_ root: String, _ path: String, _ isFolder: Bool) -> Void)?
 
-    /// Adds `url` to the open items (once) and picks it.
+    /// Opens `url` as an editor opens a project: a folder in a repo opens the repo, and
+    /// anything inside a folder already open picks that folder and is shown in its tree
+    /// rather than opened again.
     func open(_ url: URL) {
-        let url = url.standardizedFileURL
-        if !items.contains(where: { $0.url == url }) { items.append(Self.item(url)) }
-        selected = url
-        Recents.add(url)
+        let url = Self.normalized(url)
+        let isFolder = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+        if let folder = items.first(where: { $0.isFolder && url.path.hasPrefix($0.url.path + "/") }) {
+            selected = folder.url
+            onChange?()
+            onReveal?(folder.url.path, url.path, isFolder)
+            return
+        }
+        let top = isFolder ? Git.top(of: url).map { Self.normalized(URL(filePath: $0)) } ?? url : url
+        if !items.contains(where: { $0.url == top }) { items.append(Self.item(top)) }
+        selected = top
+        Recents.add(top)
         onChange?()
+        if top != url { onReveal?(top.path, url.path, isFolder) }
     }
 
     /// Puts the folder of an open file in the file's place, and picks it.
     func showFolder(of path: String) -> URL? {
         guard let index = items.firstIndex(where: { $0.url.path == path }) else { return nil }
-        let folder = items[index].url.deletingLastPathComponent()
+        let folder = Self.normalized(items[index].url.deletingLastPathComponent())
         if items.contains(where: { $0.url == folder }) {
             items.remove(at: index)
         } else {
@@ -36,6 +50,14 @@ final class AppState {
         selected = folder
         onChange?()
         return folder
+    }
+
+    /// One URL for one file or folder however it arrives: `open -b` hands a folder over with a
+    /// trailing slash, and a path may run through a symbolic link (/tmp is /private/tmp).
+    private static func normalized(_ url: URL) -> URL {
+        var path = url.resolvingSymlinksInPath().standardizedFileURL.path
+        while path.count > 1 && path.hasSuffix("/") { path.removeLast() }
+        return URL(filePath: path)
     }
 
     private static func item(_ url: URL) -> Item {

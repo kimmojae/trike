@@ -81,6 +81,8 @@ type Events = {
   find: 'open' | 'next' | 'previous'
   /** Edit › Find in Folder (⌘⇧F). */
   findInFolder: null
+  /** A path inside an open folder, opened again (from Rex, say): shown in the folder's tree. */
+  reveal: { root: string; path: string; folder: boolean }
   /** The Settings window's state, again after a pick or a change of appearance. */
   settings: Settings
 }

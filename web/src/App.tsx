@@ -138,6 +138,23 @@ export function App() {
   useEffect(() => on('dropHover', setDropHover), [])
   useEffect(() => on('quickOpen', () => setPaletteOpen(true)), [])
   useEffect(() => on('findInFolder', () => setSearching((n) => n + 1)), [])
+  // Something inside an open folder was opened again: its folders open in the tree, and a file
+  // opens in a tab.
+  useEffect(
+    () =>
+      on('reveal', ({ root, path, folder }) => {
+        setModes((all) => ({ ...all, [root]: 'files' }))
+        setTrees((all) => {
+          const tree = all[root] ?? emptyTree
+          const expanded = new Set(tree.expanded)
+          for (let i = path.lastIndexOf('/'); i > root.length; i = path.lastIndexOf('/', i - 1)) expanded.add(path.slice(0, i))
+          if (folder) expanded.add(path)
+          const next = { ...tree, expanded }
+          return { ...all, [root]: folder ? next : show(next, path, false) }
+        })
+      }),
+    [],
+  )
 
   useEffect(() => {
     const show = (next: State) => {

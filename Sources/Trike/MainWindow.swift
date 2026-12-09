@@ -54,6 +54,9 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         }
         webView.onDropHover = { [weak self] hover in self?.send("dropHover", hover) }
         browsers.onState = { [weak self] state in self?.send("browser", state) }
+        state.onReveal = { [weak self] root, path, isFolder in
+            self?.send("reveal", ["root": root, "path": path, "folder": isFolder])
+        }
         state.onChange = { [weak self] in
             self?.send("state", self?.snapshot)
             self?.watchItems()
