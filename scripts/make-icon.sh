@@ -29,8 +29,18 @@ layer() { # name, then the SVG shapes in logo coordinates
 layer head "<path fill=\"url(#base)\" d=\"$(path Head)\"/><path fill=\"url(#light)\" d=\"$(path Head-highlight)\"/><path fill=\"#20202A\" d=\"$(path Eye)\"/>"
 layer horns "<path fill=\"url(#ivory)\" d=\"$(path Horn-1)\"/><path fill=\"url(#ivory)\" d=\"$(path Horn-2)\"/><path fill=\"url(#ivory)\" d=\"$(path Horn-3)\"/>"
 
-group() { # layer name: one group each, so each part catches the light on its own
-  printf '    {\n      "layers" : [ { "image-name" : "%s.svg", "name" : "%s" } ],\n      "shadow" : { "kind" : "neutral", "opacity" : 0.5 },\n      "translucency" : { "enabled" : false, "value" : 0.5 }\n    }' "$1" "$1"
+# The head runs on under the horns; macOS would show it round their softened edges, so the
+# hidden part is cut away (scripts/icon-head.swift) and the head goes in as a PNG, one pixel
+# to a point of the 1024 pt canvas.
+tmp=$(mktemp -d)
+sips -s format png -z 1024 1024 "$out/Assets/head.svg" --out "$tmp/head.png" >/dev/null
+sips -s format png -z 1024 1024 "$out/Assets/horns.svg" --out "$tmp/horns.png" >/dev/null
+swift scripts/icon-head.swift "$tmp/head.png" "$tmp/horns.png" "$out/Assets/head.png"
+rm -rf "$tmp" "$out/Assets/head.svg"
+
+group() { # layer image: one group each, so each part catches the light on its own. No specular
+  # highlight: on these shapes it reads as an outline drawn round them.
+  printf '    {\n      "layers" : [ { "image-name" : "%s", "name" : "%s" } ],\n      "shadow" : { "kind" : "neutral", "opacity" : 0.5 },\n      "specular" : false,\n      "translucency" : { "enabled" : false, "value" : 0.5 }\n    }' "$1" "${1%.*}"
 }
 
 # Groups run from the front to the back.
@@ -40,8 +50,8 @@ cat > "$out/icon.json" <<EOF
     "automatic-gradient" : "extended-srgb:0.90196,0.88235,0.83922,1.00000"
   },
   "groups" : [
-$(group horns),
-$(group head)
+$(group horns.svg),
+$(group head.png)
   ],
   "supported-platforms" : {
     "squares" : [ "macOS" ]

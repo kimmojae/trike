@@ -6,14 +6,16 @@ import { useFind, useNativeFind } from './find/useFind'
 import { CodeView } from './code/CodeView'
 import { MarkdownView } from './markdown/MarkdownView'
 import { HtmlPreview } from './HtmlPreview'
+import { ImageView, isImage } from './ImageView'
 import styles from './FilePane.module.css'
 
 export type View = 'preview' | 'source'
 
 export const isMarkdown = (path: string) => /\.(md|markdown|mdown|mkd)$/i.test(path)
 export const isHtml = (path: string) => /\.html?$/i.test(path)
+const isSvg = (path: string) => /\.svg$/i.test(path)
 /** Files shown rendered by default, with their source a click away. */
-export const isRendered = (path: string) => isMarkdown(path) || isHtml(path)
+export const isRendered = (path: string) => isMarkdown(path) || isHtml(path) || isSvg(path)
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`
@@ -36,6 +38,8 @@ export function FilePane({ path, root, view, covered, findAt, onOpenFile }: {
   const [content, setContent] = useState<FileContent | null>(null)
   const body = useRef<HTMLDivElement>(null)
   const html = isHtml(path) && view === 'preview'
+  // An SVG is an image too, its source a click away.
+  const image = isImage(path) && (!isSvg(path) || view === 'preview')
 
   // ⌘F finds in the text shown, or asks the native web view of a rendered HTML file.
   let navigate = (_: 'next' | 'previous') => {}
@@ -86,6 +90,8 @@ export function FilePane({ path, root, view, covered, findAt, onOpenFile }: {
         <div className={styles.body} ref={body}>
           {html ? (
             <HtmlPreview path={path} readAccess={root ?? path.slice(0, path.lastIndexOf('/'))} covered={covered} />
+          ) : image ? (
+            <ImageView path={path} size={content?.size ?? null} />
           ) : (
             content && <Contents path={path} content={content} view={view} onOpenFile={onOpenFile} />
           )}

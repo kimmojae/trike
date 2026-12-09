@@ -1,0 +1,50 @@
+/* An image on a checkerboard in the theme's colours, its size below. */
+.view {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.stage {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  padding: 16px;
+}
+
+.image {
+  display: block;
+  background: repeating-conic-gradient(rgb(var(--super-raised)) 0% 25%, rgb(var(--super-pane)) 0% 50%) 0 0 / 16px 16px;
+  box-shadow: 0 0 0 1px rgb(var(--super-border));
+  /* Centred while it fits; from the top left once it is larger than the card. */
+  margin: auto;
+  cursor: zoom-in;
+}
+
+.fit .image {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.stage:not(.fit) .image {
+  cursor: zoom-out;
+}
+
+.info {
+  flex: none;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--super-text-tertiary));
+}
+
+.note {
+  margin: 0;
+  padding: 16px;
+  color: rgb(var(--super-text-secondary));
+}

@@ -6,11 +6,13 @@
     {
       "layers" : [ { "image-name" : "horns.svg", "name" : "horns" } ],
       "shadow" : { "kind" : "neutral", "opacity" : 0.5 },
+      "specular" : false,
       "translucency" : { "enabled" : false, "value" : 0.5 }
     },
     {
-      "layers" : [ { "image-name" : "head.svg", "name" : "head" } ],
+      "layers" : [ { "image-name" : "head.png", "name" : "head" } ],
       "shadow" : { "kind" : "neutral", "opacity" : 0.5 },
+      "specular" : false,
       "translucency" : { "enabled" : false, "value" : 0.5 }
     }
   ],
