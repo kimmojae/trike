@@ -14,6 +14,8 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
     var onThemeChange: (() -> Void)?
     /// Another editor was picked; the main window's Open in button follows.
     var onEditorChange: (() -> Void)?
+    /// Doop's address was set; the main window shows or hides its Design mode.
+    var onDoopChange: (() -> Void)?
 
     override init() {
         let config = WKWebViewConfiguration()
@@ -75,6 +77,7 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
             "editor": orNull(Editors.preferred?.id),
             "markdownDefault": (NSApp.delegate as? AppDelegate)?.isMarkdownDefault ?? false,
             "commandInstalled": CommandLineTool.isInstalled,
+            "doop": orNull(UserDefaults.standard.string(forKey: "doopURL")),
         ]
     }
 
@@ -102,6 +105,13 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
             guard let id = args as? String else { return (nil, "setEditor needs an id") }
             Editors.prefer(id)
             onEditorChange?()
+            refresh()
+            return (nil, nil)
+        case "setDoop":
+            // An address such as http://localhost:4300, or nothing to turn Design mode off.
+            let text = (args as? String ?? "").trimmingCharacters(in: .whitespaces)
+            UserDefaults.standard.set(text.isEmpty ? nil : text, forKey: "doopURL")
+            onDoopChange?()
             refresh()
             return (nil, nil)
         case "installCommand":

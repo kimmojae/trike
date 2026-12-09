@@ -8,7 +8,7 @@ type Page = { id: 'general' | 'themes'; title: string; icon: LucideIcon; tile: s
 
 // Each page's tile takes a colour of the theme's terminal palette, as Rex's tiles have colours.
 const pages: Page[] = [
-  { id: 'general', title: 'General', icon: GearIcon, tile: '--super-tt-8', keywords: 'editor open default markdown finder command terminal cli' },
+  { id: 'general', title: 'General', icon: GearIcon, tile: '--super-tt-8', keywords: 'editor open default markdown finder command terminal cli doop design canvas' },
   { id: 'themes', title: 'Themes', icon: Palette, tile: '--super-tt-5', keywords: 'theme appearance light dark color colour rex' },
 ]
 
@@ -103,6 +103,11 @@ function General({ state }: { state: State }) {
           )}
         </Row>
       </Group>
+      <Group title="Design">
+        <Row title="Doop" detail="Your Doop's address, such as localhost:4300. A Design mode then shows its canvases beside each folder.">
+          <Address value={state.doop ?? ''} placeholder="localhost:4300" onSave={(text) => call('setDoop', text)} />
+        </Row>
+      </Group>
       <Group title="Markdown">
         <Row title="Default app for Markdown" detail="Double-clicking a .md file in Finder opens it in Trike.">
           {state.markdownDefault ? (
@@ -159,6 +164,23 @@ function ThemeGroup({ appearance, state }: { appearance: 'light' | 'dark'; state
         </div>
       </div>
     </Group>
+  )
+}
+
+/** A text field that saves when it is left or return is pressed. */
+function Address({ value, placeholder, onSave }: { value: string; placeholder: string; onSave: (text: string) => void }) {
+  const [text, setText] = useState(value)
+  useEffect(() => setText(value), [value])
+  return (
+    <input
+      className={styles.field}
+      value={text}
+      placeholder={placeholder}
+      spellCheck={false}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={() => text !== value && onSave(text)}
+      onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+    />
   )
 }
 

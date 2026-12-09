@@ -74,9 +74,12 @@ export function BrowserBar({ state, ports, go }: { state: BrowserState | null; p
   )
 }
 
-/** The room in the card where the shell lays the page, or why there is no page. */
-export function BrowserPage({ root, state, ports, go, covered }: {
-  root: string
+/** The room in the card where the shell lays the page of the web view `viewKey`, or why there
+    is no page. */
+export function BrowserPage({ viewKey, home, state, ports, go, covered }: {
+  viewKey: string
+  /** Where a new view starts; else the folder's first dev server. */
+  home?: string
   state: BrowserState | null
   ports: DevPort[] | null
   go: Go
@@ -84,8 +87,7 @@ export function BrowserPage({ root, state, ports, go, covered }: {
   covered: boolean
 }) {
   const box = useRef<HTMLDivElement>(null)
-  // The first time, the browser opens the folder's first dev server.
-  const start = state ? undefined : ports?.[0] ? `http://localhost:${ports[0].port}` : undefined
+  const start = state ? undefined : (home ?? (ports?.[0] ? `http://localhost:${ports[0].port}` : undefined))
   const visible = !state?.error && (!!state || !!start)
 
   useEffect(() => {
@@ -93,7 +95,7 @@ export function BrowserPage({ root, state, ports, go, covered }: {
     if (!el || !visible || covered) return
     const report = () => {
       const r = el.getBoundingClientRect()
-      call('browserShow', { key: root, url: start, rect: { x: r.x, y: r.y, width: r.width, height: r.height } })
+      call('browserShow', { key: viewKey, url: start, rect: { x: r.x, y: r.y, width: r.width, height: r.height } })
     }
     report()
     const observer = new ResizeObserver(report)
@@ -104,7 +106,7 @@ export function BrowserPage({ root, state, ports, go, covered }: {
       window.removeEventListener('resize', report)
       call('browserHide')
     }
-  }, [root, visible, start, covered])
+  }, [viewKey, visible, start, covered])
 
   if (state?.error) {
     return (

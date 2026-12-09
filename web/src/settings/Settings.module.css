@@ -226,6 +226,26 @@
   background: rgb(var(--super-border));
 }
 
+/* A text field in a row, filled as the search field is. */
+.field {
+  flex: none;
+  width: 200px;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  outline: 0;
+  border-radius: 6px;
+  background: var(--super-selected);
+  font: 12px var(--code-font, ui-monospace), ui-monospace, monospace;
+  color: rgb(var(--super-text));
+  caret-color: var(--super-accent);
+  user-select: text;
+}
+
+.field::placeholder {
+  color: rgb(var(--super-text-tertiary));
+}
+
 /* Themes: Follow Rex, then a row of Rex's themes that scrolls sideways. */
 
 .themes {

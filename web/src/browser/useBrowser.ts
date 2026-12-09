@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { call, on, type BrowserState, type DevPort } from '../bridge'
 
-/** The browser of the folder at `root`: where it is, and the dev servers running in the folder. */
-export function useBrowser(root: string | null, active: boolean) {
+/** One web view of the shell's, named `key` (a folder's browser, or its Design mode): where it
+    is, and, given `root`, the dev servers running in that folder. */
+export function useBrowser(key: string | null, active: boolean, root: string | null = null) {
   const [states, setStates] = useState<Record<string, BrowserState>>({})
   // null until the shell has answered.
   const [ports, setPorts] = useState<DevPort[] | null>(null)
@@ -24,10 +25,10 @@ export function useBrowser(root: string | null, active: boolean) {
   }, [root, active])
 
   const go = (action: 'back' | 'forward' | 'reload' | 'load', url?: string) => {
-    if (root) call('browserGo', { key: root, action, url })
+    if (key) call('browserGo', { key, action, url })
   }
 
-  return { state: root ? (states[root] ?? null) : null, ports, go }
+  return { state: key ? (states[key] ?? null) : null, ports, go }
 }
 
 /** What someone typed in the address bar as a URL: `5173` and `localhost:5173` mean the dev server. */

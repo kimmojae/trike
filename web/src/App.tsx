@@ -12,6 +12,7 @@ import {
   File as FileIcon,
   GitBranch as BranchIcon,
   Globe as GlobeIcon,
+  Palette as DesignIcon,
   Rows2 as UnifiedIcon,
 } from 'lucide-react'
 import { QuickOpen } from './QuickOpen'
@@ -20,7 +21,7 @@ import { ChangeList, Stat } from './changes/ChangeList'
 import type { DiffStyle } from './changes/DiffView'
 import { useChanges } from './changes/useChanges'
 import { BrowserBar, BrowserPage } from './browser/Browser'
-import { useBrowser } from './browser/useBrowser'
+import { toURL, useBrowser } from './browser/useBrowser'
 import { FolderSearch } from './search/FolderSearch'
 import type { FindQuery } from './find/FindBar'
 import { applyTheme } from './theme'
@@ -55,6 +56,15 @@ function storedTrees(): Record<string, TreeState> {
   try {
     const saved = JSON.parse(localStorage.getItem('trees') ?? '{}') as Record<string, Omit<TreeState, 'expanded'> & { expanded: string[] }>
     return Object.fromEntries(Object.entries(saved).map(([root, t]) => [root, { ...t, expanded: new Set(t.expanded) }]))
+  } catch {
+    return {}
+  }
+}
+
+// The Doop canvas each folder's Design mode showed last.
+function storedDesign(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem('design') ?? '{}')
   } catch {
     return {}
   }
@@ -103,6 +113,7 @@ export function App() {
     editor: null,
     theme: null,
     codeFont: null,
+    doop: null,
   })
   // ⌘P's palette is open.
   const [paletteOpen, setPaletteOpen] = useState(false)
@@ -189,12 +200,17 @@ export function App() {
       applyTheme(next.theme)
     }
     const offState = on('state', show)
+    const offWeb = on('openWeb', (url) => setWebQueue((queue) => [...queue, url]))
     const offTheme = on('theme', (theme) => {
       setState((s) => ({ ...s, theme }))
       applyTheme(theme)
     })
-    call<State>('hello').then(show)
+    call<State>('hello').then((first) => {
+      show(first)
+      if (first.openWeb?.length) setWebQueue(first.openWeb)
+    })
     return () => {
+      offWeb()
       offState()
       offTheme()
     }
@@ -248,11 +264,41 @@ export function App() {
   const file = selected?.kind === 'file' ? selected.path : (tree?.file ?? null)
   const repo = root && selected?.branch ? root : null
   const changes = useChanges(repo)
-  // Changes need a repo; the browser only a folder.
+  // Changes need a repo, Design mode Doop's address; the browser only a folder.
+  const doop = state.doop ? toURL(state.doop) : null
   const saved = root ? modes[root] : undefined
-  const mode: Mode = saved === 'browser' || (saved === 'changes' && repo) ? saved : 'files'
+  const mode: Mode = saved === 'browser' || (saved === 'changes' && repo) || (saved === 'design' && doop) ? saved : 'files'
   const setMode = (next: Mode) => root && setModes((all) => ({ ...all, [root]: next }))
-  const browser = useBrowser(root, mode === 'browser')
+  const browser = useBrowser(root, mode === 'browser', root)
+  // Design mode: the folder's Doop canvases, in a web view of its own beside the browser's.
+  const designKey = root ? `design:${root}` : null
+  const design = useBrowser(designKey, mode === 'design')
+  const [designHome, setDesignHome] = useState(storedDesign)
+  useEffect(() => {
+    const url = design.state?.url
+    if (!root || !url || !doop || !url.startsWith(new URL(doop).origin)) return
+    setDesignHome((all) => {
+      if (all[root] === url) return all
+      const next = { ...all, [root]: url }
+      try {
+        localStorage.setItem('design', JSON.stringify(next))
+      } catch {}
+      return next
+    })
+  }, [root, doop, design.state?.url])
+
+  // Web addresses handed over (Rex's shortcut sends the pane's folder, then the address): Doop's
+  // open in Design mode, others in the browser, both of the folder shown.
+  const [webQueue, setWebQueue] = useState<string[]>([])
+  useEffect(() => {
+    if (!webQueue.length || !root) return
+    for (const url of webQueue) {
+      const isDoop = !!doop && url.startsWith(new URL(doop).origin)
+      setMode(isDoop ? 'design' : 'browser')
+      call('browserGo', { key: isDoop ? `design:${root}` : root, action: 'load', url })
+    }
+    setWebQueue([])
+  }, [webQueue, root])
   useEffect(() => setDiffTarget(null), [repo])
 
   const updateTree = (change: (tree: TreeState) => TreeState) => {
@@ -348,6 +394,8 @@ export function App() {
         <header className={styles.cardHeader} data-drag>
           {mode === 'browser' ? (
             <BrowserBar state={browser.state} ports={browser.ports ?? []} go={browser.go} />
+          ) : mode === 'design' ? (
+            <BrowserBar state={design.state} ports={[]} go={design.go} />
           ) : mode === 'changes' ? (
             <span className={styles.title}>
               {changes ? `${changes.files.length} ${changes.files.length === 1 ? 'change' : 'changes'}` : ''}
@@ -395,7 +443,7 @@ export function App() {
             )}
             {root && (
               <>
-                {mode !== 'browser' && <span className={styles.separator} />}
+                {mode !== 'browser' && mode !== 'design' && <span className={styles.separator} />}
                 <div className={styles.segmented}>
                   <button className={mode === 'files' ? styles.on : undefined} title="Files" onClick={() => setMode('files')}>
                     <FileIcon />
@@ -409,10 +457,15 @@ export function App() {
                   <button className={mode === 'browser' ? styles.on : undefined} title="Browser" onClick={() => setMode('browser')}>
                     <GlobeIcon />
                   </button>
+                  {doop && (
+                    <button className={mode === 'design' ? styles.on : undefined} title="Design" onClick={() => setMode('design')}>
+                      <DesignIcon />
+                    </button>
+                  )}
                 </div>
               </>
             )}
-            {editor && (file || root) && mode !== 'browser' && (
+            {editor && (file || root) && mode !== 'browser' && mode !== 'design' && (
               <div className={styles.segmented}>
                 <button title={`Open in ${editor.name}`} onClick={() => call('openInEditor', file ?? root)}>
                   <img className={styles.appIcon} src={`trike://appicon${editor.path}`} alt="" />
@@ -422,12 +475,15 @@ export function App() {
                 </button>
               </div>
             )}
-            {mode === 'browser' && (
+            {(mode === 'browser' || mode === 'design') && (
               <div className={styles.segmented}>
                 <button
                   title="Open in Default Browser"
-                  disabled={!browser.state?.url}
-                  onClick={() => browser.state?.url && call('openURL', browser.state.url)}
+                  disabled={!(mode === 'design' ? design : browser).state?.url}
+                  onClick={() => {
+                    const url = (mode === 'design' ? design : browser).state?.url
+                    if (url) call('openURL', url)
+                  }}
                 >
                   <ExternalIcon />
                 </button>
@@ -438,10 +494,20 @@ export function App() {
         {mode === 'browser' && root ? (
           <BrowserPage
             key={root}
-            root={root}
+            viewKey={root}
             state={browser.state}
             ports={browser.ports}
             go={browser.go}
+            covered={paletteOpen}
+          />
+        ) : mode === 'design' && root && designKey && doop ? (
+          <BrowserPage
+            key={designKey}
+            viewKey={designKey}
+            home={designHome[root] ?? doop}
+            state={design.state}
+            ports={null}
+            go={design.go}
             covered={paletteOpen}
           />
         ) : mode === 'changes' ? (
@@ -490,7 +556,7 @@ export function App() {
   )
 }
 
-type Mode = 'files' | 'changes' | 'browser'
+type Mode = 'files' | 'changes' | 'browser' | 'design'
 
 // The diff renderer is large; it loads the first time a repo's changes are shown.
 const DiffView = lazy(() => import('./changes/DiffView').then((m) => ({ default: m.DiffView })))

@@ -54,9 +54,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Files and folders open as items; a web address (Rex hands one over with the pane's
+    /// folder) opens in the shown folder's browser, or its Design mode when it is Doop's.
     func application(_ application: NSApplication, open urls: [URL]) {
-        urls.forEach(state.open)
+        urls.filter(\.isFileURL).forEach(state.open)
         showWindow()
+        urls.filter { MainWindow.isExternal($0) && !$0.isFileURL }.forEach { mainWindow?.openWeb($0) }
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
@@ -101,6 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let settings = settingsWindow ?? SettingsWindow()
         settings.onThemeChange = { [weak self] in self?.mainWindow?.refreshTheme() }
         settings.onEditorChange = { [weak self] in self?.mainWindow?.refreshState() }
+        settings.onDoopChange = { [weak self] in self?.mainWindow?.refreshState() }
         settingsWindow = settings
         settings.show()
     }

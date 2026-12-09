@@ -19,6 +19,7 @@ export type Settings = {
   markdownDefault: boolean
   /** /usr/local/bin/trike leads to this Trike. */
   commandInstalled: boolean
+  doop: string | null
 }
 
 /** Something opened in the window: a folder (a repo when it has a branch) or a single file. */
@@ -63,6 +64,10 @@ export type State = {
   theme: Theme | null
   /** Rex's terminal font family. */
   codeFont: string | null
+  /** Doop's address, set in Settings: the Design mode shows it. */
+  doop: string | null
+  /** Web addresses that arrived before the page was ready (in `hello` only). */
+  openWeb?: string[]
 }
 
 export type FileContent =
@@ -81,6 +86,8 @@ type Events = {
   fsChanged: { item: string; paths: string[] }
   /** Edit › Find (⌘F), Find Next (⌘G), Find Previous (⇧⌘G). */
   find: 'open' | 'next' | 'previous'
+  /** A web address handed to Trike (from Rex, say), for the browser or Design mode. */
+  openWeb: string
   /** Edit › Find in Folder (⌘⇧F). */
   findInFolder: null
   /** A path inside an open folder, opened again (from Rex, say): shown in the folder's tree. */
@@ -133,6 +140,7 @@ async function standIn(name: string): Promise<unknown> {
         editor: null,
         theme: null,
         codeFont: null,
+        doop: null,
       } satisfies State
     case 'readFile':
       return { kind: 'text', size: 0, text: "import { useState } from 'react'\n\n// A sample shown in a plain browser.\nexport function Counter() {\n  const [n, setN] = useState(0)\n  return <button onClick={() => setN(n + 1)}>{n}</button>\n}\n" } satisfies FileContent

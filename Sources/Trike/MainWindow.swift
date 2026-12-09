@@ -15,6 +15,8 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
     private var pageReady = false
     private var appearanceObservation: NSKeyValueObservation?
     private var search: Task<Search.Result, Never>?
+    /// Web addresses that arrived before the page was ready for them.
+    private var pendingWeb: [String] = []
 
     init(state: AppState) {
         self.state = state
@@ -101,6 +103,11 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         send("theme", next?.json)
     }
 
+    /// A web address to show in the page's browser or Design mode.
+    func openWeb(_ url: URL) {
+        if pageReady { send("openWeb", url.absoluteString) } else { pendingWeb.append(url.absoluteString) }
+    }
+
     /// Sends the state again, as after the editor was changed in Settings.
     func refreshState() {
         send("state", snapshot)
@@ -144,7 +151,10 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         switch name {
         case "hello":
             pageReady = true
-            return (snapshot, nil)
+            var state = snapshot
+            state["openWeb"] = pendingWeb
+            pendingWeb = []
+            return (state, nil)
         case "ping":
             return ("pong", nil)
         case "readFile":
