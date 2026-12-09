@@ -3,6 +3,7 @@ import { call } from '../bridge'
 import type { Token } from '../code/highlight'
 import { cached, colorize } from '../code/colorize'
 import { renderMarkdown } from './render'
+import { renderDiagram } from './diagram'
 import styles from './MarkdownView.module.css'
 
 /** A Markdown document rendered, with its table of contents on the right. */
@@ -16,12 +17,34 @@ export function MarkdownView({ path, text, onOpenFile }: {
   const article = useRef<HTMLElement>(null)
   const [current, setCurrent] = useState<string | null>(null)
 
-  // The HTML goes in once per document; then its code blocks are coloured by the worker.
+  // The HTML goes in once per document; then its code blocks are coloured by the worker, and
+  // its diagrams drawn, each in place of its block once it is ready.
   useLayoutEffect(() => {
     const el = article.current!
     el.innerHTML = html
     let live = true
-    el.querySelectorAll<HTMLElement>('pre > code[class^="language-"]').forEach((code) => {
+    const font = getComputedStyle(el).fontFamily
+    el.querySelectorAll<HTMLElement>('pre > code.language-mermaid').forEach((code) => {
+      const pre = code.parentElement!
+      renderDiagram(code.textContent ?? '', font).then(
+        (svg) => {
+          if (!live) return
+          const figure = document.createElement('div')
+          figure.className = styles.diagram
+          figure.innerHTML = svg
+          pre.replaceWith(figure)
+        },
+        // A diagram that can't be drawn stays as its source, with why below it.
+        (error) => {
+          if (!live) return
+          const note = document.createElement('p')
+          note.className = styles.diagramError
+          note.textContent = `Can’t draw this diagram: ${error instanceof Error ? error.message : String(error)}`
+          pre.after(note)
+        },
+      )
+    })
+    el.querySelectorAll<HTMLElement>('pre > code[class^="language-"]:not(.language-mermaid)').forEach((code) => {
       const fence = code.className.slice('language-'.length)
       const source = (code.textContent ?? '').replace(/\n$/, '')
       const hit = cached(source, { fence })

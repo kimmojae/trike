@@ -249,3 +249,44 @@
   font-size: 13px;
   color: rgb(var(--super-text-secondary));
 }
+
+/* ```mermaid diagrams (diagram.ts), coloured from the Rex theme: pele reads these variables
+   when it paints, so a theme change shows without a redraw. */
+.article {
+  --pele-bg: rgb(var(--super-pane));
+  --pele-fg: rgb(var(--super-text));
+  --pele-muted: rgb(var(--super-text-tertiary));
+  --pele-line: rgb(var(--super-text-secondary));
+  --pele-surface: rgb(var(--super-raised));
+  --pele-surface-alt: color-mix(in srgb, rgb(var(--super-raised)), rgb(var(--super-text)) 8%);
+  --pele-border: rgb(var(--super-border-strong));
+  --pele-accent: var(--super-accent);
+  --pele-font: inherit;
+  --pele-radius: 6px;
+  --pele-series-1: var(--super-tt-4);
+  --pele-series-2: var(--super-tt-2);
+  --pele-series-3: var(--super-tt-3);
+  --pele-series-4: var(--super-tt-5);
+  --pele-series-5: var(--super-tt-6);
+  --pele-series-6: var(--super-tt-1);
+  --pele-series-7: var(--super-tt-12);
+  --pele-series-8: var(--super-tt-10);
+}
+
+.diagram {
+  margin: 1.2em 0;
+  display: flex;
+  justify-content: center;
+  overflow-x: auto;
+}
+
+.diagram svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.diagramError {
+  margin-top: -0.6em;
+  font-size: 12px;
+  color: rgb(var(--super-danger));
+}
