@@ -3,7 +3,8 @@ import UniformTypeIdentifiers
 import WebKit
 
 /// Serves the built page from the app's `Resources/Web` as `trike://app/…`, images on disk
-/// that Markdown documents show as `trike://file/<absolute path>`, and SF Symbols as
+/// that Markdown documents show as `trike://file/<absolute path>`, an image as HEAD has it as
+/// `trike://head/<absolute path>` (the before of the diff), and SF Symbols as
 /// `trike://symbol/<name>`.
 final class WebSchemeHandler: NSObject, WKURLSchemeHandler {
     static let scheme = "trike"
@@ -22,6 +23,12 @@ final class WebSchemeHandler: NSObject, WKURLSchemeHandler {
         } else if url.host() == "appicon" {
             data = Self.appIcon(url.path(percentEncoded: false))
             mime = "image/png"
+        } else if url.host() == "head" {
+            let path = url.path(percentEncoded: false)
+            if let type = UTType(filenameExtension: URL(filePath: path).pathExtension), type.conforms(to: .image) {
+                data = Git.headData(of: path)
+                mime = type.preferredMIMEType ?? mime
+            }
         } else if let file = file(for: url) {
             data = try? Data(contentsOf: file)
             mime = UTType(filenameExtension: file.pathExtension)?.preferredMIMEType ?? mime

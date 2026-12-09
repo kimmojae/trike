@@ -4,6 +4,8 @@ import { CodeView, useSearchState, type CodeViewHandle, type SearchSession } fro
 import { call, on, type Changes, type FileContent } from '../bridge'
 import { FindBar, initialQuery, rememberQuery } from '../find/FindBar'
 import { rexTheme } from '../code/rexTheme'
+import { isImage } from '../ImageView'
+import { ImageChanges } from './ImageChanges'
 import styles from './DiffView.module.css'
 
 // Diffs are coloured with the same Shiki theme as the code view: Rex's terminal colours. Its
@@ -52,13 +54,18 @@ export function DiffView({ changes, diffStyle, light, target }: {
   const view = useRef<CodeViewHandle<undefined, undefined>>(null)
   const { top, patch } = changes
 
+  // Images have no lines to diff; they show above the diff, before and after.
+  const images = useMemo(() => changes.files.filter((f) => isImage(f.path)), [changes])
+  const stamp = useMemo(() => Date.now(), [changes])
   const items = useMemo(
     (): CodeViewItem<undefined>[] =>
       parsePatchFiles(patch)
         .flatMap((p) => p.files)
+        .filter((fileDiff) => !isImage(fileDiff.name))
         .map((fileDiff) => ({ id: `${top}/${fileDiff.name}`, type: 'diff', fileDiff })),
     [top, patch],
   )
+  const scroller = useRef<HTMLDivElement>(null)
 
   const options = useMemo(
     () => ({
@@ -91,7 +98,11 @@ export function DiffView({ changes, diffStyle, light, target }: {
   )
 
   useEffect(() => {
-    if (target) view.current?.scrollTo({ type: 'item', id: target.path, align: 'start' })
+    if (!target) return
+    if (isImage(target.path)) {
+      const el = scroller.current?.querySelector(`[data-image-change="${CSS.escape(target.path)}"]`)
+      el?.scrollIntoView({ block: 'start' })
+    } else view.current?.scrollTo({ type: 'item', id: target.path, align: 'start' })
   }, [target])
 
   // ⌘F searches every file's lines, the ones scrolled out of sight too.
@@ -111,8 +122,10 @@ export function DiffView({ changes, diffStyle, light, target }: {
   return (
     <CodeView
       ref={view}
+      containerRef={scroller}
       className={styles.view}
       items={items}
+      renderCodeViewHeader={() => images.length > 0 && <ImageChanges files={images} top={top} stamp={stamp} />}
       options={options}
       renderSearchPanel={(session, inputRef) => <DiffFind session={session} inputRef={inputRef} />}
     />

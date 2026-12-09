@@ -132,7 +132,20 @@ enum Git {
         return run(["show", "HEAD:" + String(path.dropFirst(top.count + 1))], in: dir, trim: false)
     }
 
+    /// The bytes of the file at `path` as HEAD has it, for an image's before in the diff.
+    static func headData(of path: String) -> Data? {
+        let dir = URL(filePath: path).deletingLastPathComponent()
+        guard let top = run(["rev-parse", "--show-toplevel"], in: dir), path.hasPrefix(top + "/") else { return nil }
+        return output(["show", "HEAD:" + String(path.dropFirst(top.count + 1))], in: dir)
+    }
+
     private static func run(_ args: [String], in dir: URL, trim: Bool = true, success: Set<Int32> = [0]) -> String? {
+        guard let data = output(args, in: dir, success: success), let text = String(data: data, encoding: .utf8) else { return nil }
+        let result = trim ? text.trimmingCharacters(in: .whitespacesAndNewlines) : text
+        return result.isEmpty ? nil : result
+    }
+
+    private static func output(_ args: [String], in dir: URL, success: Set<Int32> = [0]) -> Data? {
         let process = Process()
         process.executableURL = URL(filePath: "/usr/bin/git")
         process.arguments = ["-C", dir.path] + args
@@ -142,8 +155,6 @@ enum Git {
         guard (try? process.run()) != nil else { return nil }
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        guard success.contains(process.terminationStatus), let text = String(data: data, encoding: .utf8) else { return nil }
-        let result = trim ? text.trimmingCharacters(in: .whitespacesAndNewlines) : text
-        return result.isEmpty ? nil : result
+        return success.contains(process.terminationStatus) ? data : nil
     }
 }

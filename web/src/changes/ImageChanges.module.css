@@ -1,0 +1,87 @@
+/* Each changed image with a header like the diff's file headers, then before and after side by
+   side on a checkerboard in the theme's colours. */
+.list {
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  border-block: 1px solid rgb(var(--super-border));
+  font: 12px -apple-system, BlinkMacSystemFont, sans-serif;
+  color: rgb(var(--super-text));
+}
+
+.change + .change .header {
+  border-top: 0;
+}
+
+.status {
+  font-size: 11px;
+}
+
+.status[data-status='added'] {
+  color: rgb(var(--super-success));
+}
+
+.status[data-status='deleted'] {
+  color: rgb(var(--super-danger));
+}
+
+.status[data-status='modified'],
+.status[data-status='renamed'] {
+  color: rgb(var(--super-warning));
+}
+
+.pair {
+  display: flex;
+  gap: 16px;
+  padding: 16px;
+}
+
+.side {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+/* A fixed height, so the list is as tall before the images load as after (the diff below
+   is laid out from it). */
+.frame {
+  width: 100%;
+  height: 240px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.frame img {
+  max-width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+  background: repeating-conic-gradient(rgb(var(--super-raised)) 0% 25%, rgb(var(--super-pane)) 0% 50%) 0 0 / 16px 16px;
+  box-shadow: 0 0 0 1px rgb(var(--super-border));
+}
+
+.missing {
+  font-size: 12px;
+  color: rgb(var(--super-text-tertiary));
+}
+
+.side figcaption {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--super-text-secondary));
+}
+
+.side figcaption span {
+  color: rgb(var(--super-text-tertiary));
+}
