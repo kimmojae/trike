@@ -422,8 +422,15 @@ export function App() {
             ) : null
           }
           onToggle={toggleFolder}
-          onOpen={(path) => updateTree((t) => show(t, path, false))}
-          onPin={(path) => updateTree((t) => show(t, path, true))}
+          // A file picked in the tree is shown, whichever mode the card was in.
+          onOpen={(path) => {
+            setMode('files')
+            updateTree((t) => show(t, path, false))
+          }}
+          onPin={(path) => {
+            setMode('files')
+            updateTree((t) => show(t, path, true))
+          }}
           onShowFolder={showFolder}
         />
       </aside>
