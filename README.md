@@ -22,6 +22,7 @@
 
 - **Files**: a file tree with git colours, tabs, and code highlighted by Shiki
 - **Markdown and HTML**: rendered, with a table of contents and the source a click away
+- **Everything else**: images, and PDF, Office files, video and audio through Quick Look
 - **Changes**: every changed file's diff against HEAD, side by side or inline
 - **Browser**: the dev servers running in the folder, found with `lsof`
 - **Find**: ⌘P for files, ⌘F in a file, ⌘⇧F across the folder

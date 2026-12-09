@@ -8,6 +8,7 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
     let window: NSWindow
     private let webView: TrikeWebView
     private let browsers: Browsers
+    private let quickLook: QuickLook
     private let watcher = FolderWatcher()
     private let state: AppState
     private var theme: RexTheme?
@@ -28,6 +29,7 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         // Let the window colour show until the page paints, instead of a white flash.
         webView.setValue(false, forKey: "drawsBackground")
         browsers = Browsers(host: webView)
+        quickLook = QuickLook(host: webView)
 
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -184,6 +186,17 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
             let url = (a["file"] as? String).map { URL(filePath: $0) } ?? (a["url"] as? String).flatMap(URL.init(string:))
             let readAccess = (a["readAccess"] as? String).map { URL(filePath: $0, directoryHint: .isDirectory) }
             browsers.show(key: key, rect: rect, url: url, readAccess: readAccess)
+            return (nil, nil)
+        case "quickLookShow":
+            guard let a = args as? [String: Any], let path = a["path"] as? String,
+                  let r = a["rect"] as? [String: Double] else { return (nil, "quickLookShow needs a path and a rect") }
+            quickLook.show(path: path, rect: CGRect(x: r["x"] ?? 0, y: r["y"] ?? 0, width: r["width"] ?? 0, height: r["height"] ?? 0))
+            return (nil, nil)
+        case "quickLookReload":
+            quickLook.reload()
+            return (nil, nil)
+        case "quickLookHide":
+            quickLook.hide()
             return (nil, nil)
         case "browserHide":
             browsers.hide()
