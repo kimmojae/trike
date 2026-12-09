@@ -38,9 +38,9 @@ final class AppState {
         onChange?()
     }
 
-    /// Opens `url` as an editor opens a project: a folder in a repo opens the repo, and
-    /// anything inside a folder already open picks that folder and is shown in its tree
-    /// rather than opened again.
+    /// Opens `url` as VS Code and Cursor do: a file or folder opens as it is, and anything
+    /// inside a folder already open picks that folder and is shown in its tree rather than
+    /// opened again.
     func open(_ url: URL) {
         let url = Self.normalized(url)
         let isFolder = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
@@ -50,27 +50,18 @@ final class AppState {
             onReveal?(folder.url.path, url.path, isFolder)
             return
         }
-        let top = isFolder ? Git.top(of: url).map { Self.normalized(URL(filePath: $0)) } ?? url : url
-        if !items.contains(where: { $0.url == top }) { items.append(Self.item(top)) }
-        selected = top
-        Recents.add(top)
-        changed()
-        if top != url { onReveal?(top.path, url.path, isFolder) }
-    }
-
-    /// Puts the folder of an open file in the file's place, and picks it.
-    func showFolder(of path: String) -> URL? {
-        guard let index = items.firstIndex(where: { $0.url.path == path }) else { return nil }
-        let folder = Self.normalized(items[index].url.deletingLastPathComponent())
-        if items.contains(where: { $0.url == folder }) {
-            items.remove(at: index)
-        } else {
-            items[index] = Self.item(folder)
-            Recents.add(folder)
+        if !items.contains(where: { $0.url == url }) {
+            // Files of a folder opened on their own before are in its tree now.
+            if isFolder, let first = items.firstIndex(where: { !$0.isFolder && $0.url.path.hasPrefix(url.path + "/") }) {
+                items.removeAll { !$0.isFolder && $0.url.path.hasPrefix(url.path + "/") }
+                items.insert(Self.item(url), at: min(first, items.count))
+            } else {
+                items.append(Self.item(url))
+            }
         }
-        selected = folder
+        selected = url
+        Recents.add(url)
         changed()
-        return folder
     }
 
     /// One URL for one file or folder however it arrives: `open -b` hands a folder over with a

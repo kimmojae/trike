@@ -21,21 +21,16 @@ export type TreeState = {
 /** `path` with the home folder as ~. */
 export const tilde = (path: string, home: string) => (path.startsWith(home + '/') ? '~' + path.slice(home.length) : path)
 
-const parentOf = (path: string) => path.slice(0, path.lastIndexOf('/')) || '/'
-
 /** Everything open in the window, Rex-session style, then the picked folder's tree. */
-export function Sidebar({ items, selected, home, tree, panel, onToggle, onOpen, onPin, onShowFolder }: {
+export function Sidebar({ items, selected, tree, panel, onToggle, onOpen, onPin }: {
   items: Item[]
   selected: Item | null
-  home: string
   tree: TreeState | null
   /** Shown in place of the tree: the changed files in changes mode, or ⌘⇧F's search. */
   panel: ReactNode
   onToggle: (path: string) => void
   onOpen: (path: string) => void
   onPin: (path: string) => void
-  /** Puts the folder of the open file in its place (⌘⇧O). */
-  onShowFolder: (path: string) => void
 }) {
   return (
     <>
@@ -69,22 +64,6 @@ export function Sidebar({ items, selected, home, tree, panel, onToggle, onOpen, 
           </button>
         ))}
       </div>
-
-      {selected?.kind === 'file' && (
-        <>
-          <div className={styles.divider} />
-          <div className={styles.section}>This File</div>
-          <div className={styles.fileInfo}>
-            <div className={styles.filePath}>{tilde(parentOf(selected.path), home)}</div>
-            <button className={styles.showFolder} onClick={() => onShowFolder(selected.path)}>
-              <img src={iconFor('', true)} alt="" />
-              <span className={styles.chipName}>Show Folder “{nameOf(parentOf(selected.path))}”</span>
-              <span className={styles.key}>⌘⇧O</span>
-            </button>
-            <p className={styles.hint}>Opens the folder’s tree here and puts the folder in the list in place of the file.</p>
-          </div>
-        </>
-      )}
 
       {selected?.kind === 'folder' && tree && (
         <>

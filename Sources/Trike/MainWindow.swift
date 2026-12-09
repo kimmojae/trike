@@ -224,10 +224,6 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         case "gitHeadContents":
             guard let path = args as? String else { return (nil, "gitHeadContents needs a path") }
             return (await Task.detached { Git.headContents(of: path) }.value, nil)
-        case "showFolder":
-            // An open file's folder takes its place; the page then shows the file in its tree.
-            guard let path = args as? String else { return (nil, "showFolder needs a path") }
-            return (state.showFolder(of: path)?.path, nil)
         case "closeWindow":
             window.performClose(nil)
             return (nil, nil)

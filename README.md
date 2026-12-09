@@ -38,7 +38,6 @@ Trike only views. It opens any file or folder, and hands editing to your code ed
 | ⌘P | Go to file |
 | ⌘F / ⌘G | Find in file, next match |
 | ⌘⇧F | Find in folder |
-| ⌘⇧O | Show the folder of an open file |
 | ⌘1–9 | Switch between open items |
 | ⌘← | Fold the tree |
 | ⌃⌘S | Toggle the sidebar |

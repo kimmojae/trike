@@ -36,58 +36,6 @@
   font-weight: 400;
 }
 
-.section {
-  padding: 4px 18px 6px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: rgb(var(--super-text-tertiary));
-}
-
-/* "This file": where a file opened on its own is, and the way to its folder. */
-.fileInfo {
-  padding: 0 16px;
-}
-
-.filePath {
-  margin-bottom: 10px;
-  font: 500 12px/1.4 var(--code-font, ui-monospace), ui-monospace, monospace;
-  color: rgb(var(--super-text));
-  overflow-wrap: anywhere;
-}
-
-.showFolder {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 32px;
-  padding: 0 10px;
-  border: 1px solid rgb(var(--super-border));
-  border-radius: 8px;
-  background: none;
-  font: inherit;
-  font-weight: 500;
-  color: rgb(var(--super-text));
-}
-
-.showFolder:hover {
-  background: var(--super-hover);
-}
-
-.showFolder img {
-  width: 16px;
-  height: 16px;
-}
-
-.hint {
-  margin: 10px 0 0;
-  font-size: 11px;
-  line-height: 1.6;
-  white-space: normal;
-  color: rgb(var(--super-text-tertiary));
-}
-
 .items {
   display: flex;
   flex-direction: column;

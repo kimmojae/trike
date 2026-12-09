@@ -240,28 +240,16 @@ export function App() {
   const selected = items.find((item) => item.path === state.selected) ?? null
   const editor = state.editors.find((e) => e.id === state.editor) ?? null
 
-  // An open file's folder takes its place, with the file open in its tree.
-  const showFolder = (path: string) =>
-    call<string | null>('showFolder', path).then((dir) => {
-      if (dir) setTrees((all) => ({ ...all, [dir]: show(all[dir] ?? emptyTree, path, true) }))
-    })
-
-  // ⌘1–⌘9 go to the open items in order; ⌘⇧O shows the folder of an open file; ⌘← folds
-  // every folder of the tree, unless the key is moving a caret in a text field.
+  // ⌘1–⌘9 go to the open items in order; ⌘← folds every folder of the tree, unless the key is
+  // moving a caret in a text field.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!event.metaKey || event.altKey || event.ctrlKey) return
-      if (event.key === 'ArrowLeft' && !event.shiftKey) {
+      if (!event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return
+      if (event.key === 'ArrowLeft') {
         const target = event.target as HTMLElement
         if (target.isContentEditable || target.closest('input, textarea')) return
         event.preventDefault()
         updateTree((t) => ({ ...t, expanded: new Set() }))
-        return
-      }
-      if (event.shiftKey) {
-        if (event.key.toLowerCase() !== 'o' || selected?.kind !== 'file') return
-        event.preventDefault()
-        showFolder(selected.path)
         return
       }
       const item = items[Number(event.key) - 1]
@@ -404,7 +392,6 @@ export function App() {
         <Sidebar
           items={items}
           selected={selected}
-          home={state.home}
           tree={tree}
           panel={
             searching && root ? (
@@ -437,9 +424,7 @@ export function App() {
           onPin={(path) => {
             setMode('files')
             updateTree((t) => show(t, path, true))
-          }}
-          onShowFolder={showFolder}
-        />
+          }}        />
       </aside>
 
       <main className={dropHover ? `${styles.card} ${styles.dropHover}` : styles.card}>
