@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { call, type BrowserState, type DevPort } from '../bridge'
 import { toAddress } from './useBrowser'
 import { useOverlay } from '../useOverlay'
@@ -9,21 +9,10 @@ import { ChevronLeft, ChevronRight, Globe, Plus, RotateCw, X } from 'lucide-reac
 
 type Go = (action: 'back' | 'forward' | 'reload' | 'load', url?: string) => void
 
-const portOf = (url: string | null) => {
-  try {
-    return url ? Number(new URL(url).port) : null
-  } catch {
-    return null
-  }
-}
-
-/** Back, forward, reload, the address (or words to search for) and the folder's dev servers,
-    in the card header. A dev server opens through `onPort`, which picks or makes its tab. */
-export function BrowserBar({ state, ports, go, onPort, focus }: {
+/** Back, forward, reload and the address (or words to search for), as a browser has them. */
+export function BrowserBar({ state, go, focus }: {
   state: BrowserState | null
-  ports: DevPort[]
   go: Go
-  onPort?: (url: string) => void
   /** Changes when a blank tab is made, to put the caret in the address. */
   focus?: number
 }) {
@@ -45,8 +34,6 @@ export function BrowserBar({ state, ports, go, onPort, focus }: {
     if (url) go('load', url)
     ;(document.activeElement as HTMLElement | null)?.blur()
   }
-
-  const current = portOf(state?.url ?? null)
 
   return (
     <div className={styles.bar}>
@@ -75,24 +62,13 @@ export function BrowserBar({ state, ports, go, onPort, focus }: {
           onKeyDown={(event) => event.key === 'Escape' && event.currentTarget.blur()}
         />
       </form>
-      {ports.map((p) => (
-        <button
-          key={p.port}
-          className={p.port === current ? `${styles.port} ${styles.on}` : styles.port}
-          title={`http://localhost:${p.port}`}
-          onClick={() => (onPort ?? ((url: string) => go('load', url)))(`http://localhost:${p.port}`)}
-        >
-          <span className={styles.dot} />:{p.port}
-          {p.name && <span className={styles.portName}>{p.name}</span>}
-        </button>
-      ))}
     </div>
   )
 }
 
 /** The room in the card where the shell lays the page of the web view `viewKey`, or why there
     is no page. */
-export function BrowserPage({ viewKey, home, state, go, covered, empty }: {
+export function BrowserPage({ viewKey, home, state, go, covered, blank }: {
   viewKey: string
   /** Where a new view starts. */
   home?: string | null
@@ -100,8 +76,8 @@ export function BrowserPage({ viewKey, home, state, go, covered, empty }: {
   go: Go
   /** Something of the page's lies over the card, such as ⌘P, so the web view steps aside. */
   covered: boolean
-  /** What a page with nothing to show says. */
-  empty?: string
+  /** What a tab with no page yet shows. */
+  blank?: ReactNode
 }) {
   const box = useRef<HTMLDivElement>(null)
   const start = state ? undefined : (home ?? undefined)
@@ -122,10 +98,32 @@ export function BrowserPage({ viewKey, home, state, go, covered, empty }: {
       </div>
     )
   }
-  if (!visible) {
-    return <div className={styles.message}>{empty && <p>{empty}</p>}</div>
-  }
+  if (!visible) return <>{blank}</>
   return <div className={styles.page} ref={box} />
+}
+
+/** A new tab's page, as a browser's lists favourites: the dev servers running in the folder,
+    one click from opening in it. */
+export function DevServers({ ports, onOpen }: { ports: DevPort[]; onOpen: (url: string) => void }) {
+  return (
+    <div className={styles.message}>
+      {ports.length ? (
+        <div className={styles.servers}>
+          <div className={styles.serversHeader}>Dev servers in this folder</div>
+          {ports.map((p) => (
+            <button key={p.port} className={styles.server} onClick={() => onOpen(`http://localhost:${p.port}`)}>
+              <span className={styles.dot} />
+              <span>localhost:{p.port}</span>
+              {p.name && <span className={styles.serverName}>{p.name}</span>}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p>No dev server is running in this folder.</p>
+      )}
+      <p className={styles.hint}>Or type an address or search above.</p>
+    </div>
+  )
 }
 
 /** The browser's tabs, along the top of the card as a folder's file tabs are (and drawn like

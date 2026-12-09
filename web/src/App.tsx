@@ -20,7 +20,7 @@ import { Empty, FolderEmpty } from './Empty'
 import { ChangeList, Stat } from './changes/ChangeList'
 import type { DiffStyle } from './changes/DiffView'
 import { useChanges } from './changes/useChanges'
-import { BrowserBar, BrowserPage, BrowserTabs } from './browser/Browser'
+import { BrowserBar, BrowserPage, BrowserTabs, DevServers } from './browser/Browser'
 import { useTabs } from './browser/useTabs'
 import browserStyles from './browser/Browser.module.css'
 import { toURL, useBrowser } from './browser/useBrowser'
@@ -446,7 +446,7 @@ export function App() {
               }}
             />
           ) : mode === 'design' ? (
-            <BrowserBar state={design.state} ports={[]} go={design.go} />
+            <BrowserBar state={design.state} go={design.go} />
           ) : mode === 'changes' ? (
             <span className={styles.title}>
               {changes ? `${changes.files.length} ${changes.files.length === 1 ? 'change' : 'changes'}` : ''}
@@ -545,7 +545,7 @@ export function App() {
         {mode === 'browser' && root ? (
           <>
             <div className={browserStyles.row}>
-              <BrowserBar state={tabs.state} ports={ports ?? []} go={tabs.go} onPort={tabs.open} focus={addressFocus} />
+              <BrowserBar state={tabs.state} go={tabs.go} focus={addressFocus} />
             </div>
             {tabs.current && tabs.currentKey ? (
               <BrowserPage
@@ -555,12 +555,10 @@ export function App() {
                 state={tabs.state}
                 go={tabs.go}
                 covered={paletteOpen}
-                empty="Type an address or search above, or pick a dev server."
+                blank={<DevServers ports={ports ?? []} onOpen={(url) => tabs.go('load', url)} />}
               />
             ) : (
-              <p className={styles.empty}>
-                {ports?.length ? 'Pick a dev server above, or open a tab.' : 'No dev server is running in this folder. Open a tab to browse.'}
-              </p>
+              <DevServers ports={ports ?? []} onOpen={tabs.open} />
             )}
           </>
         ) : mode === 'design' && root && designKey && doop && root in named ? (
