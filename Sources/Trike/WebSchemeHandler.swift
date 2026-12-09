@@ -34,15 +34,35 @@ final class WebSchemeHandler: NSObject, WKURLSchemeHandler {
             mime = UTType(filenameExtension: file.pathExtension)?.preferredMIMEType ?? mime
         }
         guard let data else { return task.didFailWithError(URLError(.fileDoesNotExist)) }
-        let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: [
+        var headers = [
             "Content-Type": mime,
-            "Content-Length": "\(data.count)",
+            "Accept-Ranges": "bytes",
             // CSS masks load in CORS mode, and trike://symbol is another origin than the page.
             "Access-Control-Allow-Origin": "*",
-        ])!
-        task.didReceive(response)
-        task.didReceive(data)
+        ]
+        // Audio asks for its file in pieces, as `Range: bytes=start-end`.
+        var body = data
+        var status = 200
+        if let range = Self.range(task.request.value(forHTTPHeaderField: "Range"), count: data.count) {
+            body = data.subdata(in: range)
+            status = 206
+            headers["Content-Range"] = "bytes \(range.lowerBound)-\(range.upperBound - 1)/\(data.count)"
+        }
+        headers["Content-Length"] = "\(body.count)"
+        task.didReceive(HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!)
+        task.didReceive(body)
         task.didFinish()
+    }
+
+    /// The bytes a `Range: bytes=start-end` header asks for, end included, within `count`.
+    private static func range(_ header: String?, count: Int) -> Range<Int>? {
+        guard let header, header.hasPrefix("bytes="), count > 0 else { return nil }
+        let bounds = header.dropFirst(6).split(separator: "-", omittingEmptySubsequences: false)
+        guard bounds.count == 2 else { return nil }
+        if bounds[0].isEmpty, let suffix = Int(bounds[1]) { return max(0, count - suffix)..<count }
+        guard let start = Int(bounds[0]), start < count else { return nil }
+        let end = Int(bounds[1]).map { min($0, count - 1) } ?? count - 1
+        return end >= start ? start..<(end + 1) : nil
     }
 
     func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {}
@@ -114,9 +134,11 @@ final class WebSchemeHandler: NSObject, WKURLSchemeHandler {
             // Nothing outside Resources/Web.
             return file.path.hasPrefix(root.path + "/") ? file : nil
         case "file":
-            // Images only: a document can show a picture beside it, not read other files.
+            // Images and audio only: a document can show a picture beside it, and the audio
+            // player play its file, not read other files.
             let file = URL(filePath: url.path(percentEncoded: false)).standardizedFileURL
-            guard let type = UTType(filenameExtension: file.pathExtension), type.conforms(to: .image) else { return nil }
+            guard let type = UTType(filenameExtension: file.pathExtension),
+                  type.conforms(to: .image) || type.conforms(to: .audio) else { return nil }
             return file
         default:
             return nil

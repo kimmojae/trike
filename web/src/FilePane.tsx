@@ -8,6 +8,7 @@ import { MarkdownView } from './markdown/MarkdownView'
 import { HtmlPreview } from './HtmlPreview'
 import { ImageView, isImage } from './ImageView'
 import { QuickLook, isQuickLook } from './QuickLook'
+import { AudioView, isAudio } from './AudioView'
 import styles from './FilePane.module.css'
 
 export type View = 'preview' | 'source'
@@ -42,7 +43,8 @@ export function FilePane({ path, root, view, covered, findAt, onOpenFile }: {
   // An SVG is an image too, its source a click away.
   const image = isImage(path) && (!isSvg(path) || view === 'preview')
   // Documents, and any other file that isn't text, go to Quick Look.
-  const quickLook = !image && (isQuickLook(path) || content?.kind === 'binary')
+  const audio = isAudio(path)
+  const quickLook = !image && !audio && (isQuickLook(path) || content?.kind === 'binary')
 
   // ⌘F finds in the text shown, or asks the native web view of a rendered HTML file.
   let navigate = (_: 'next' | 'previous') => {}
@@ -95,6 +97,8 @@ export function FilePane({ path, root, view, covered, findAt, onOpenFile }: {
             <HtmlPreview path={path} readAccess={root ?? path.slice(0, path.lastIndexOf('/'))} covered={covered} />
           ) : image ? (
             <ImageView path={path} size={content?.size ?? null} />
+          ) : audio ? (
+            <AudioView path={path} size={content?.size ?? null} />
           ) : quickLook ? (
             <QuickLook path={path} covered={covered} />
           ) : (
