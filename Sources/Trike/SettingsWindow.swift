@@ -74,6 +74,7 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
             "editors": Editors.all.map(\.json),
             "editor": orNull(Editors.preferred?.id),
             "markdownDefault": (NSApp.delegate as? AppDelegate)?.isMarkdownDefault ?? false,
+            "commandInstalled": CommandLineTool.isInstalled,
         ]
     }
 
@@ -101,6 +102,15 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
             guard let id = args as? String else { return (nil, "setEditor needs an id") }
             Editors.prefer(id)
             onEditorChange?()
+            refresh()
+            return (nil, nil)
+        case "installCommand":
+            if let error = CommandLineTool.install() {
+                let alert = NSAlert()
+                alert.messageText = "The trike command couldn't be installed"
+                alert.informativeText = error
+                alert.beginSheetModal(for: window) { _ in }
+            }
             refresh()
             return (nil, nil)
         case "makeMarkdownDefault":

@@ -26,6 +26,9 @@ xcrun actool App/AppIcon.icon --compile "$app/Contents/Resources" --platform mac
   --minimum-deployment-target 14.0 --app-icon AppIcon \
   --output-partial-info-plist "build/icon-info.plist" >/dev/null
 cp -R Sources/Trike/Resources/Web "$app/Contents/Resources/Web"
+# The trike command; Settings links /usr/local/bin/trike to it.
+mkdir -p "$app/Contents/Resources/bin"
+cp bin/trike "$app/Contents/Resources/bin/trike"
 codesign --force --sign - "$app"
 
 # So `open -b dev.kimmojae.trike` (bin/trike) finds this copy.

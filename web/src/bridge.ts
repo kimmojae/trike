@@ -17,6 +17,8 @@ export type Settings = {
   editor: string | null
   /** Markdown files open in Trike from Finder. */
   markdownDefault: boolean
+  /** /usr/local/bin/trike leads to this Trike. */
+  commandInstalled: boolean
 }
 
 /** Something opened in the window: a folder (a repo when it has a branch) or a single file. */

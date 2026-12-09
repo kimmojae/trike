@@ -8,7 +8,7 @@ type Page = { id: 'general' | 'themes'; title: string; icon: LucideIcon; tile: s
 
 // Each page's tile takes a colour of the theme's terminal palette, as Rex's tiles have colours.
 const pages: Page[] = [
-  { id: 'general', title: 'General', icon: GearIcon, tile: '--super-tt-8', keywords: 'editor open default markdown finder' },
+  { id: 'general', title: 'General', icon: GearIcon, tile: '--super-tt-8', keywords: 'editor open default markdown finder command terminal cli' },
   { id: 'themes', title: 'Themes', icon: Palette, tile: '--super-tt-5', keywords: 'theme appearance light dark color colour rex' },
 ]
 
@@ -89,6 +89,17 @@ function General({ state }: { state: State }) {
             </span>
           ) : (
             <span className={styles.muted}>No code editor found</span>
+          )}
+        </Row>
+      </Group>
+      <Group title="Command Line">
+        <Row title="trike command" detail="Open files and folders from a terminal: trike . or trike README.md">
+          {state.commandInstalled ? (
+            <span className={styles.muted}>Installed</span>
+          ) : (
+            <button className={styles.button} onClick={() => call('installCommand')}>
+              Install
+            </button>
           )}
         </Row>
       </Group>
