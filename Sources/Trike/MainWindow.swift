@@ -204,6 +204,10 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
             search = task
             let result = await task.value
             return (task.isCancelled ? nil : result.json, nil)
+        case "browserRun":
+            guard let a = args as? [String: Any], let key = a["key"] as? String, let script = a["script"] as? String
+            else { return (nil, "browserRun needs a key and a script") }
+            return (await browsers.run(key: key, script: script, args: a["args"] as? [String: Any] ?? [:]), nil)
         case "findInPage":
             guard let a = args as? [String: Any], let key = a["key"] as? String, let text = a["text"] as? String
             else { return (nil, "findInPage needs a key and the text") }

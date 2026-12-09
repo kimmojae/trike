@@ -60,6 +60,13 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
         return (try? await view.find(text, configuration: config).matchFound) ?? false
     }
 
+    /// Runs `script` (an async function body taking `args`) in the page of `key`, apart from
+    /// the page's own scripts, and returns what it returns.
+    func run(key: String, script: String, args: [String: Any]) async -> Any? {
+        guard let view = views[key] else { return nil }
+        return try? await view.callAsyncJavaScript(script, arguments: args, in: nil, contentWorld: .defaultClient)
+    }
+
     private func load(_ view: WKWebView, _ key: String, _ url: URL) {
         errors[key] = nil
         requested[key] = url

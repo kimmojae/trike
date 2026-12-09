@@ -22,6 +22,7 @@ import type { DiffStyle } from './changes/DiffView'
 import { useChanges } from './changes/useChanges'
 import { BrowserBar, BrowserPage } from './browser/Browser'
 import { toURL, useBrowser } from './browser/useBrowser'
+import { isCanvas, openCanvasNamed, repoCanvas } from './browser/doop'
 import { FolderSearch } from './search/FolderSearch'
 import type { FindQuery } from './find/FindBar'
 import { applyTheme } from './theme'
@@ -61,10 +62,20 @@ function storedTrees(): Record<string, TreeState> {
   }
 }
 
+const originOf = (url: string) => {
+  try {
+    return new URL(url).origin
+  } catch {
+    return null
+  }
+}
+
 // The Doop canvas each folder's Design mode showed last.
 function storedDesign(): Record<string, string> {
   try {
-    return JSON.parse(localStorage.getItem('design') ?? '{}')
+    const saved = JSON.parse(localStorage.getItem('design') ?? '{}') as Record<string, string>
+    // Only canvases count; anything else is looked up again.
+    return Object.fromEntries(Object.entries(saved).filter(([, url]) => /^https?:\/\/[^/]+\/c\/[^/]+/.test(url)))
   } catch {
     return {}
   }
@@ -264,8 +275,24 @@ export function App() {
   const file = selected?.kind === 'file' ? selected.path : (tree?.file ?? null)
   const repo = root && selected?.branch ? root : null
   const changes = useChanges(repo)
-  // Changes need a repo, Design mode Doop's address; the browser only a folder.
-  const doop = state.doop ? toURL(state.doop) : null
+  // The canvas the repo names in its AGENTS.md, read when the folder is shown.
+  const [named, setNamed] = useState<Record<string, string | null>>({})
+  useEffect(() => {
+    if (!root || root in named) return
+    repoCanvas(root).then((link) => setNamed((all) => ({ ...all, [root]: link })))
+  }, [root, named])
+  // Read again when the file is edited.
+  useEffect(
+    () =>
+      on('fsChanged', ({ item, paths }) => {
+        if (paths.some((p) => p === `${item}/AGENTS.md` || p === `${item}/CLAUDE.md`))
+          setNamed((all) => Object.fromEntries(Object.entries(all).filter(([r]) => r !== item)))
+      }),
+    [],
+  )
+  // Changes need a repo, Design mode a Doop (Settings', or the one the repo names); the browser
+  // only a folder.
+  const doop = (root && named[root] && originOf(named[root]!)) || (state.doop ? toURL(state.doop) : null)
   const saved = root ? modes[root] : undefined
   const mode: Mode = saved === 'browser' || (saved === 'changes' && repo) || (saved === 'design' && doop) ? saved : 'files'
   const setMode = (next: Mode) => root && setModes((all) => ({ ...all, [root]: next }))
@@ -274,9 +301,10 @@ export function App() {
   const designKey = root ? `design:${root}` : null
   const design = useBrowser(designKey, mode === 'design')
   const [designHome, setDesignHome] = useState(storedDesign)
+  // The canvas shown is the folder's from now on.
   useEffect(() => {
     const url = design.state?.url
-    if (!root || !url || !doop || !url.startsWith(new URL(doop).origin)) return
+    if (!root || !url || !doop || !isCanvas(url, doop)) return
     setDesignHome((all) => {
       if (all[root] === url) return all
       const next = { ...all, [root]: url }
@@ -286,6 +314,16 @@ export function App() {
       return next
     })
   }, [root, doop, design.state?.url])
+  // A folder with no canvas yet opens the one named like it, once its Doop page has loaded
+  // (and again after signing in, when the page has moved on).
+  const tried = useRef<Record<string, string>>({})
+  useEffect(() => {
+    const url = design.state?.url
+    if (!root || !designKey || !doop || !url || design.state?.loading || designHome[root] || named[root]) return
+    if (!url.startsWith(new URL(doop).origin) || isCanvas(url, doop) || tried.current[root] === url) return
+    tried.current[root] = url
+    openCanvasNamed(designKey, nameOf(root))
+  }, [root, designKey, doop, design.state?.url, design.state?.loading, designHome, named])
 
   // Web addresses handed over (Rex's shortcut sends the pane's folder, then the address): Doop's
   // open in Design mode, others in the browser, both of the folder shown.
@@ -500,11 +538,11 @@ export function App() {
             go={browser.go}
             covered={paletteOpen}
           />
-        ) : mode === 'design' && root && designKey && doop ? (
+        ) : mode === 'design' && root && designKey && doop && root in named ? (
           <BrowserPage
             key={designKey}
             viewKey={designKey}
-            home={designHome[root] ?? doop}
+            home={named[root] ?? designHome[root] ?? doop}
             state={design.state}
             ports={null}
             go={design.go}
