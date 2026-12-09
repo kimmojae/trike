@@ -13,6 +13,7 @@
   <img src="https://img.shields.io/badge/macOS-14%2B-black?logo=apple" alt="macOS 14+">
   <img src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white" alt="Swift 6">
   <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
 </p>
 
 ---
@@ -65,6 +66,10 @@ Trike is a thin Swift shell (`Sources/Trike`) around one web view. The whole int
 - `scripts/bundle.sh [release]`: builds the web page and the app
 - `scripts/make-icon.sh`: makes the app icon from the logo in `App/Logo`
 - Right-click › Inspect Element opens the Web Inspector
+
+## License
+
+[MIT](LICENSE). The file and folder icons are from [Symbols](https://github.com/miguelsolorio/vscode-symbols) by Miguel Solorio, also MIT.
 
 ---
 
