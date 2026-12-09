@@ -49,6 +49,25 @@ function storedSidebarOpen() {
 
 const emptyTree: TreeState = { expanded: new Set(), tabs: [], preview: null, file: null, recent: [] }
 
+// Each folder's tree (its tabs, open folders, the file shown) and mode carry over to the next
+// launch, as the open items do in the shell.
+function storedTrees(): Record<string, TreeState> {
+  try {
+    const saved = JSON.parse(localStorage.getItem('trees') ?? '{}') as Record<string, Omit<TreeState, 'expanded'> & { expanded: string[] }>
+    return Object.fromEntries(Object.entries(saved).map(([root, t]) => [root, { ...t, expanded: new Set(t.expanded) }]))
+  } catch {
+    return {}
+  }
+}
+
+function storedModes(): Record<string, Mode> {
+  try {
+    return JSON.parse(localStorage.getItem('modes') ?? '{}')
+  } catch {
+    return {}
+  }
+}
+
 /** `tree` showing `path`: its tab if open, else the preview tab replaced, else a new tab. */
 function show(tree: TreeState, path: string, pin: boolean): TreeState {
   let { tabs, preview } = tree
@@ -95,9 +114,9 @@ export function App() {
   // Markdown shows rendered or as its source.
   const [view, setView] = useState<View>('preview')
   // Each open folder keeps its own tree while another item is shown.
-  const [trees, setTrees] = useState<Record<string, TreeState>>({})
+  const [trees, setTrees] = useState<Record<string, TreeState>>(storedTrees)
   // Each repo shows its files or its changes against HEAD.
-  const [modes, setModes] = useState<Record<string, Mode>>({})
+  const [modes, setModes] = useState<Record<string, Mode>>(storedModes)
   const [diffStyle, setDiffStyle] = useState<DiffStyle>('split')
   // The changed file picked in the list, to scroll the diff to.
   const [diffTarget, setDiffTarget] = useState<{ path: string } | null>(null)
@@ -112,6 +131,14 @@ export function App() {
       localStorage.setItem('sidebarWidth', String(sidebarWidth))
     } catch {}
   }, [sidebarOpen, sidebarWidth])
+
+  useEffect(() => {
+    try {
+      const plain = Object.fromEntries(Object.entries(trees).map(([root, t]) => [root, { ...t, expanded: [...t.expanded] }]))
+      localStorage.setItem('trees', JSON.stringify(plain))
+      localStorage.setItem('modes', JSON.stringify(modes))
+    } catch {}
+  }, [trees, modes])
 
   // Dragging the sidebar's edge sets its width, as in Rex.
   const startResize = (event: React.PointerEvent<HTMLDivElement>) => {

@@ -17,6 +17,27 @@ final class AppState {
     /// path is a folder.
     var onReveal: ((_ root: String, _ path: String, _ isFolder: Bool) -> Void)?
 
+    /// The items open when Trike last quit, again, less those gone since.
+    init() {
+        let defaults = UserDefaults.standard
+        items = (defaults.stringArray(forKey: Self.openKey) ?? [])
+            .filter { FileManager.default.fileExists(atPath: $0) }
+            .map { Self.item(URL(filePath: $0)) }
+        selected = defaults.string(forKey: Self.selectedKey).map { URL(filePath: $0) }.flatMap { url in
+            items.contains { $0.url == url } ? url : nil
+        } ?? items.first?.url
+    }
+
+    private static let openKey = "openItems"
+    private static let selectedKey = "selectedItem"
+
+    /// Keeps what is open for the next launch, then tells the window.
+    private func changed() {
+        UserDefaults.standard.set(items.map(\.url.path), forKey: Self.openKey)
+        UserDefaults.standard.set(selected?.path, forKey: Self.selectedKey)
+        onChange?()
+    }
+
     /// Opens `url` as an editor opens a project: a folder in a repo opens the repo, and
     /// anything inside a folder already open picks that folder and is shown in its tree
     /// rather than opened again.
@@ -25,7 +46,7 @@ final class AppState {
         let isFolder = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
         if let folder = items.first(where: { $0.isFolder && url.path.hasPrefix($0.url.path + "/") }) {
             selected = folder.url
-            onChange?()
+            changed()
             onReveal?(folder.url.path, url.path, isFolder)
             return
         }
@@ -33,7 +54,7 @@ final class AppState {
         if !items.contains(where: { $0.url == top }) { items.append(Self.item(top)) }
         selected = top
         Recents.add(top)
-        onChange?()
+        changed()
         if top != url { onReveal?(top.path, url.path, isFolder) }
     }
 
@@ -48,7 +69,7 @@ final class AppState {
             Recents.add(folder)
         }
         selected = folder
-        onChange?()
+        changed()
         return folder
     }
 
@@ -71,13 +92,13 @@ final class AppState {
         let wasSelected = items[index].url == selected
         items.remove(at: index)
         if wasSelected { selected = items.indices.contains(index) ? items[index].url : items.last?.url }
-        onChange?()
+        changed()
     }
 
     func select(_ path: String) {
         guard let item = items.first(where: { $0.url.path == path }) else { return }
         selected = item.url
-        onChange?()
+        changed()
     }
 
     /// Reads the branches again, for when the user switched one in the terminal.

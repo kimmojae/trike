@@ -71,7 +71,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    /// As in other Mac apps, closing the window leaves Trike running in the Dock with what is
+    /// open; ⌘Q quits, and the next launch opens it all again.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     private func showWindow() {
         let mainWindow = self.mainWindow ?? MainWindow(state: state)
@@ -121,7 +123,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The page closes the tab shown, or asks for the window to close when none is left.
     @objc func closeTab(_ sender: Any?) {
-        mainWindow?.send("closeTab", nil)
+        // With the window closed there is no tab to close.
+        guard let mainWindow, mainWindow.window.isVisible else { return }
+        mainWindow.send("closeTab", nil)
     }
 
     private static func menu() -> NSMenu {
