@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { call, on } from './bridge'
+import { useOverlay } from './useOverlay'
 import styles from './HtmlPreview.module.css'
 
 /** An HTML file rendered as a page: the shell lays a web view of the file over this room,
@@ -14,23 +15,12 @@ export function HtmlPreview({ path, readAccess, covered }: {
   const box = useRef<HTMLDivElement>(null)
   const key = `file:${path}`
 
-  useEffect(() => {
-    const el = box.current
-    if (!el || covered) return
-    const report = () => {
-      const r = el.getBoundingClientRect()
-      call('browserShow', { key, file: path, readAccess, rect: { x: r.x, y: r.y, width: r.width, height: r.height } })
-    }
-    report()
-    const observer = new ResizeObserver(report)
-    observer.observe(el)
-    window.addEventListener('resize', report)
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('resize', report)
-      call('browserHide')
-    }
-  }, [key, path, readAccess, covered])
+  useOverlay(
+    box,
+    covered ? null : (rect) => call('browserShow', { key, file: path, readAccess, rect }),
+    () => call('browserHide'),
+    [key, path, readAccess, covered],
+  )
 
   useEffect(() => on('fsChanged', ({ paths }) => paths.includes(path) && call('browserGo', { key, action: 'reload' })), [key, path])
 

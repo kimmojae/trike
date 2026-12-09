@@ -25,7 +25,7 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
     func show(key: String, rect: CGRect, url: URL?, readAccess: URL? = nil) {
         let view = views[key] ?? make(key)
         for (other, otherView) in views where other != key { otherView.isHidden = true }
-        place(view, rect)
+        if let host { view.frame = host.frame(fromPage: rect) }
         view.isHidden = false
         if let readAccess { self.readAccess[key] = readAccess }
         if let url, view.url == nil { load(view, key, url) }
@@ -84,13 +84,6 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
         } else {
             view.load(URLRequest(url: url))
         }
-    }
-
-    /// Page coordinates start at the top left; the host may count from the bottom.
-    private func place(_ view: WKWebView, _ rect: CGRect) {
-        guard let host else { return }
-        let y = host.isFlipped ? rect.minY : host.bounds.height - rect.maxY
-        view.frame = CGRect(x: rect.minX, y: y, width: rect.width, height: rect.height)
     }
 
     private func make(_ key: String) -> WKWebView {

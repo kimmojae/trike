@@ -180,8 +180,7 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
             return (await Task.detached { DevServers.ports(in: path) }.value.map(\.json), nil)
         case "browserShow":
             guard let a = args as? [String: Any], let key = a["key"] as? String,
-                  let r = a["rect"] as? [String: Double] else { return (nil, "browserShow needs a key and a rect") }
-            let rect = CGRect(x: r["x"] ?? 0, y: r["y"] ?? 0, width: r["width"] ?? 0, height: r["height"] ?? 0)
+                  let rect = CGRect(page: a["rect"]) else { return (nil, "browserShow needs a key and a rect") }
             // A web address, or a file on disk with the folder it may read from.
             let url = (a["file"] as? String).map { URL(filePath: $0) } ?? (a["url"] as? String).flatMap(URL.init(string:))
             let readAccess = (a["readAccess"] as? String).map { URL(filePath: $0, directoryHint: .isDirectory) }
@@ -189,8 +188,8 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
             return (nil, nil)
         case "quickLookShow":
             guard let a = args as? [String: Any], let path = a["path"] as? String,
-                  let r = a["rect"] as? [String: Double] else { return (nil, "quickLookShow needs a path and a rect") }
-            quickLook.show(path: path, rect: CGRect(x: r["x"] ?? 0, y: r["y"] ?? 0, width: r["width"] ?? 0, height: r["height"] ?? 0))
+                  let rect = CGRect(page: a["rect"]) else { return (nil, "quickLookShow needs a path and a rect") }
+            quickLook.show(path: path, rect: rect)
             return (nil, nil)
         case "quickLookReload":
             quickLook.reload()

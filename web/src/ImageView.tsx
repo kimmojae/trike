@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { on } from './bridge'
+import { fileURL, formatSize } from './files'
 import styles from './ImageView.module.css'
 
 export const isImage = (path: string) => /\.(png|jpe?g|gif|webp|avif|bmp|ico|tiff?|heic|svg)$/i.test(path)
@@ -14,8 +15,7 @@ export function ImageView({ path, size }: { path: string; size: number | null })
 
   useEffect(() => on('fsChanged', ({ paths }) => paths.includes(path) && setVersion((v) => v + 1)), [path])
 
-  // The shell serves images as trike://file/…, a path encoded as in a URL.
-  const src = `trike://file${path.split('/').map(encodeURIComponent).join('/')}${version ? `?v=${version}` : ''}`
+  const src = fileURL(path, 'file', version)
 
   if (failed) return <p className={styles.note}>Can’t show this image.</p>
 
@@ -39,10 +39,4 @@ export function ImageView({ path, size }: { path: string; size: number | null })
       </div>
     </div>
   )
-}
-
-function formatSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }

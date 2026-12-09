@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { call, type BrowserState, type DevPort } from '../bridge'
 import { toAddress } from './useBrowser'
+import { useOverlay } from '../useOverlay'
 import type { Tab } from './useTabs'
 import styles from './Browser.module.css'
 import tabStyles from '../Tabs.module.css'
@@ -106,23 +107,12 @@ export function BrowserPage({ viewKey, home, state, go, covered, empty }: {
   const start = state ? undefined : (home ?? undefined)
   const visible = !state?.error && (!!state || !!start)
 
-  useEffect(() => {
-    const el = box.current
-    if (!el || !visible || covered) return
-    const report = () => {
-      const r = el.getBoundingClientRect()
-      call('browserShow', { key: viewKey, url: start, rect: { x: r.x, y: r.y, width: r.width, height: r.height } })
-    }
-    report()
-    const observer = new ResizeObserver(report)
-    observer.observe(el)
-    window.addEventListener('resize', report)
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('resize', report)
-      call('browserHide')
-    }
-  }, [viewKey, visible, start, covered])
+  useOverlay(
+    box,
+    visible && !covered ? (rect) => call('browserShow', { key: viewKey, url: start, rect }) : null,
+    () => call('browserHide'),
+    [viewKey, visible, start, covered],
+  )
 
   if (state?.error) {
     return (

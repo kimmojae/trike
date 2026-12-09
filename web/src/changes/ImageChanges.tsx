@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Change } from '../bridge'
+import { fileURL } from '../files'
 import styles from './ImageChanges.module.css'
 
 /** The changed images of a repo, above its diff, as GitHub shows them: what HEAD has beside
@@ -21,8 +22,8 @@ export function ImageChanges({ files, top, stamp }: {
             </span>
           </header>
           <div className={styles.pair}>
-            {file.status !== 'added' && <Side label="Before" src={url('head', file.path)} />}
-            {file.status !== 'deleted' && <Side label="After" src={`${url('file', file.path)}?v=${stamp}`} />}
+            {file.status !== 'added' && <Side label="Before" src={fileURL(file.path, 'head')} />}
+            {file.status !== 'deleted' && <Side label="After" src={fileURL(file.path, 'file', stamp)} />}
           </div>
         </section>
       ))}
@@ -53,9 +54,4 @@ function Side({ label, src }: { label: string; src: string }) {
       </figcaption>
     </figure>
   )
-}
-
-/** trike://file/… or trike://head/…, the path encoded as in a URL. */
-function url(host: 'file' | 'head', path: string) {
-  return `trike://${host}${path.split('/').map(encodeURIComponent).join('/')}`
 }

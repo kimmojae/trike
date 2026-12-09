@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { call, on } from './bridge'
+import { useOverlay } from './useOverlay'
 import styles from './HtmlPreview.module.css'
 
 /** Documents, sheets, slides and video: what the page can’t show itself. */
@@ -15,23 +16,12 @@ export function QuickLook({ path, covered }: {
 }) {
   const box = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    const el = box.current
-    if (!el || covered) return
-    const report = () => {
-      const r = el.getBoundingClientRect()
-      call('quickLookShow', { path, rect: { x: r.x, y: r.y, width: r.width, height: r.height } })
-    }
-    report()
-    const observer = new ResizeObserver(report)
-    observer.observe(el)
-    window.addEventListener('resize', report)
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('resize', report)
-      call('quickLookHide')
-    }
-  }, [path, covered])
+  useOverlay(
+    box,
+    covered ? null : (rect) => call('quickLookShow', { path, rect }),
+    () => call('quickLookHide'),
+    [path, covered],
+  )
 
   useEffect(() => on('fsChanged', ({ paths }) => paths.includes(path) && call('quickLookReload')), [path])
 

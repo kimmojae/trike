@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AudioLines, Pause, Play } from 'lucide-react'
 import { on } from './bridge'
+import { fileURL, formatSize } from './files'
 import styles from './AudioView.module.css'
 
 export const isAudio = (path: string) => /\.(mp3|m4a|aac|wav|aiff?|flac|ogg|opus|caf)$/i.test(path)
@@ -34,8 +35,7 @@ export function AudioView({ path, size }: { path: string; size: number | null })
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // The shell serves the file as trike://file/…, a path encoded as in a URL.
-  const src = `trike://file${path.split('/').map(encodeURIComponent).join('/')}${version ? `?v=${version}` : ''}`
+  const src = fileURL(path, 'file', version)
   const name = path.slice(path.lastIndexOf('/') + 1)
 
   return (
@@ -99,10 +99,4 @@ function clock(seconds: number) {
   const m = Math.floor((s % 3600) / 60)
   const rest = String(s % 60).padStart(2, '0')
   return h ? `${h}:${String(m).padStart(2, '0')}:${rest}` : `${m}:${rest}`
-}
-
-function formatSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }

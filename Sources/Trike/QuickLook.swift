@@ -17,8 +17,7 @@ final class QuickLook {
     func show(path: String, rect: CGRect) {
         guard let host else { return }
         let view = self.view ?? make(in: host)
-        let y = host.isFlipped ? rect.minY : host.bounds.height - rect.maxY
-        view.frame = CGRect(x: rect.minX, y: y, width: rect.width, height: rect.height)
+        view.frame = host.frame(fromPage: rect)
         if (view.previewItem as? NSURL)?.path != path { view.previewItem = URL(filePath: path) as NSURL }
         view.isHidden = false
     }

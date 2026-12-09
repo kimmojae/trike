@@ -9,6 +9,7 @@ import { HtmlPreview } from './HtmlPreview'
 import { ImageView, isImage } from './ImageView'
 import { QuickLook, isQuickLook } from './QuickLook'
 import { AudioView, isAudio } from './AudioView'
+import { formatSize } from './files'
 import styles from './FilePane.module.css'
 
 export type View = 'preview' | 'source'
@@ -18,12 +19,6 @@ export const isHtml = (path: string) => /\.html?$/i.test(path)
 const isSvg = (path: string) => /\.svg$/i.test(path)
 /** Files shown rendered by default, with their source a click away. */
 export const isRendered = (path: string) => isMarkdown(path) || isHtml(path) || isSvg(path)
-
-function formatSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
-}
 
 /** The card's body for one file: where it is, then its contents. */
 export function FilePane({ path, root, view, covered, findAt, onOpenFile }: {
