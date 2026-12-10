@@ -56,3 +56,8 @@
 .split .pane + .pane {
   border-left: 1px solid rgb(var(--super-border));
 }
+
+/* Focus mode: the file without where it is. */
+:global(html[data-focus]) .crumbs {
+  display: none;
+}

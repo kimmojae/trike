@@ -39,6 +39,10 @@ Trike only views. It opens any file or folder, and hands editing to your code ed
 | ⌘P | Go to file |
 | ⌘F / ⌘G | Find in file, next match |
 | ⌘⇧F | Find in folder |
+| ⌘E | Read or edit a Markdown file |
+| ⇧⌘↩ | Focus: the file alone, full screen |
+| ⌥⌘L | Switch light and dark |
+| ⌘= / ⌘- / ⌘0 | Zoom in, out, actual size |
 | ⌘1–9 | Switch between open items |
 | ⌘← | Fold the tree |
 | ⌃⌘S | Toggle the sidebar |

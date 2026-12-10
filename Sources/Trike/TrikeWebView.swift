@@ -19,8 +19,8 @@ final class TrikeWebView: WKWebView {
 
     override func mouseDown(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
-        // Page coordinates start at the top left.
-        let point = CGPoint(x: p.x, y: isFlipped ? p.y : bounds.height - p.y)
+        // Page coordinates start at the top left, in the page's pixels.
+        let point = CGPoint(x: p.x / pageScale, y: (isFlipped ? p.y : bounds.height - p.y) / pageScale)
         guard drag.contains(where: { $0.contains(point) }), !holes.contains(where: { $0.contains(point) }) else {
             return super.mouseDown(with: event)
         }

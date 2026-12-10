@@ -114,6 +114,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// ⌘P: the page opens its palette of the folder's files.
+    /// ⌘E, as in Obsidian: a Markdown file between read and edit, HTML and SVG between rendered
+    /// and their source.
+    @objc func toggleEditing(_ sender: Any?) {
+        mainWindow?.send("toggleView", nil)
+    }
+
+    /// ⇧⌘↩, as Rex zooms a pane: the file alone, full screen, for reading or presenting.
+    @objc func toggleFocus(_ sender: Any?) { mainWindow?.send("focus", nil) }
+
+    /// ⌥⌘L, as the Naps mod has it in Herdr: Trike light while macOS is dark, or dark while it's
+    /// light, as for presenting; again, and Trike follows macOS. Not kept past quitting.
+    @objc func toggleAppearance(_ sender: Any?) { Appearance.toggle() }
+
+    @objc func zoomIn(_ sender: Any?) { mainWindow?.zoom(1) }
+    @objc func zoomOut(_ sender: Any?) { mainWindow?.zoom(-1) }
+    @objc func actualSize(_ sender: Any?) { mainWindow?.zoom(0) }
+
     @objc func quickOpen(_ sender: Any?) {
         mainWindow?.send("quickOpen", nil)
     }
@@ -177,7 +194,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item("Find in Folder…", #selector(findInFolder(_:)), "f", [.command, .shift]),
         ])
         add("View", [
+            item("Read / Edit", #selector(toggleEditing(_:)), "e"),
+            item("Focus", #selector(toggleFocus(_:)), "\r", [.command, .shift]),
+            item("Switch Light and Dark", #selector(toggleAppearance(_:)), "l", [.command, .option]),
+            .separator(),
+            item("Actual Size", #selector(actualSize(_:)), "0"),
+            item("Zoom In", #selector(zoomIn(_:)), "="),
+            item("Zoom Out", #selector(zoomOut(_:)), "-"),
+            .separator(),
             item("Toggle Sidebar", #selector(toggleTrikeSidebar(_:)), "s", [.command, .control]),
+            .separator(),
+            // ⌃⌘F, and fn-F through it; AppKit names it Exit Full Screen while in full screen.
+            item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
         ])
         add("Window", [
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),

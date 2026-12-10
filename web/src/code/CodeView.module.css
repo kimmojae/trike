@@ -35,3 +35,10 @@
   white-space: pre;
   padding-right: 24px;
 }
+
+/* Focus mode: the code in the middle of the screen. */
+:global(html[data-focus]) .code {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding-top: 40px;
+}

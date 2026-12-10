@@ -40,14 +40,16 @@
 
 /* Beside the traffic lights (they end 79px from the left), in the same place whether the
    sidebar is open or not, like Rex. */
-/* Sized as Rex's sidebar button: its centre stays where it was, 102px in and 26px down. */
+/* Sized as Rex's sidebar button: its centre stays where it was, 102px in and 26px down. Beside
+   the traffic lights, which don't zoom, it keeps its size in points whatever the page's zoom
+   (--zoom, set from ⌘+ and ⌘-). */
 .sidebarToggle {
   position: fixed;
-  top: 11px;
-  left: 87px;
+  top: calc(11px / var(--zoom, 1));
+  left: calc(87px / var(--zoom, 1));
   z-index: 1;
-  width: 30px;
-  height: 30px;
+  width: calc(30px / var(--zoom, 1));
+  height: calc(30px / var(--zoom, 1));
   display: grid;
   place-items: center;
   padding: 0;
@@ -57,6 +59,11 @@
   color: rgb(var(--super-text-secondary));
 }
 
+.sidebarToggle > span {
+  width: calc(20px / var(--zoom, 1)) !important;
+  height: calc(20px / var(--zoom, 1)) !important;
+}
+
 .sidebarToggle:hover {
   background: var(--super-hover);
   color: rgb(var(--super-text));
@@ -64,7 +71,7 @@
 
 /* As tall as the title bar with its toolbar (MainWindow.swift); the traffic lights sit here. */
 .titlebar {
-  height: 52px;
+  height: calc(52px / var(--zoom, 1));
   flex: none;
 }
 
@@ -99,8 +106,10 @@
 }
 
 /* Clear the traffic lights and the toggle once the card reaches the window's left edge. */
+/* With the sidebar folded the traffic lights and the sidebar button sit over the header; they
+   keep their size in points, so the room left for them does too. */
 .collapsed .cardHeader {
-  padding-left: 124px;
+  padding-left: calc(124px / var(--zoom, 1));
 }
 
 .title {
@@ -181,3 +190,31 @@
   color: rgb(var(--super-text));
 }
 
+
+/* Full screen hides the traffic lights: the sidebar button takes their place at the left, and
+   the folded sidebar's header leaves room for that button alone. */
+:global(html[data-full-screen]) .titlebar {
+  height: calc(40px / var(--zoom, 1));
+}
+
+:global(html[data-full-screen]) .sidebarToggle {
+  top: calc(6px / var(--zoom, 1));
+  left: calc(12px / var(--zoom, 1));
+}
+
+:global(html[data-full-screen]) .collapsed .cardHeader {
+  padding-left: calc(48px / var(--zoom, 1));
+}
+
+/* Focus mode (⇧⌘↩): the card alone, edge to edge. */
+:global(html[data-focus]) .sidebar,
+:global(html[data-focus]) .sidebarToggle,
+:global(html[data-focus]) .cardHeader {
+  display: none;
+}
+
+:global(html[data-focus]) .card {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}

@@ -70,6 +70,10 @@ export type State = {
   doopBox: boolean
   /** Web addresses that arrived before the page was ready (in `hello` only). */
   openWeb?: string[]
+  /** The page's zoom, ⌘+ and ⌘- (in `hello` only; then the `zoom` event). */
+  zoom?: number
+  /** The window is in full screen, without traffic lights (in `hello` only; then `fullScreen`). */
+  fullScreen?: boolean
 }
 
 export type FileContent =
@@ -84,6 +88,12 @@ type Events = {
   dropHover: boolean
   browser: BrowserState
   quickOpen: null
+  /** ⌘E: read ↔ edit a Markdown file, rendered ↔ source for HTML and SVG. */
+  toggleView: null
+  zoom: number
+  fullScreen: boolean
+  /** ⇧⌘↩: focus mode on or off. */
+  focus: null
   /** Paths that changed under an open item (FSEvents, a moment after they settle). */
   fsChanged: { item: string; paths: string[] }
   /** Edit › Find (⌘F), Find Next (⌘G), Find Previous (⇧⌘G). */

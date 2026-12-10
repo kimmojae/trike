@@ -1,11 +1,19 @@
 import AppKit
 
+import WebKit
+
 /// Native views laid over the page (the browser's web views, Quick Look) sit where the page
-/// leaves room for them, a rect the page measures from its top left.
+/// leaves room for them, a rect the page measures from its top left in its own pixels, which
+/// the page's zoom makes larger or smaller than points.
 extension NSView {
+    /// How many points one of the page's pixels takes.
+    var pageScale: CGFloat { (self as? WKWebView)?.pageZoom ?? 1 }
+
     /// `rect` in page coordinates as a frame in this view, which may count from the bottom.
-    func frame(fromPage rect: CGRect) -> CGRect {
-        CGRect(x: rect.minX, y: isFlipped ? rect.minY : bounds.height - rect.maxY, width: rect.width, height: rect.height)
+    func frame(fromPage page: CGRect) -> CGRect {
+        let s = pageScale
+        let rect = CGRect(x: page.minX * s, y: page.minY * s, width: page.width * s, height: page.height * s)
+        return CGRect(x: rect.minX, y: isFlipped ? rect.minY : bounds.height - rect.maxY, width: rect.width, height: rect.height)
     }
 }
 

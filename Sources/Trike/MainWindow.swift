@@ -4,7 +4,7 @@ import WebKit
 /// The one window: a web view over the whole window, under a transparent title bar, so the
 /// page draws the sidebar and the card and the traffic lights float over the sidebar.
 @MainActor
-final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDelegate {
+final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDelegate, NSWindowDelegate {
     let window: NSWindow
     private let webView: TrikeWebView
     private let browsers: Browsers
@@ -29,6 +29,8 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         // Let the window colour show until the page paints, instead of a white flash.
         webView.setValue(false, forKey: "drawsBackground")
         browsers = Browsers(host: webView)
+        let savedZoom = UserDefaults.standard.double(forKey: "zoom")
+        if savedZoom > 0 { webView.pageZoom = savedZoom }
         quickLook = QuickLook(host: webView)
 
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
@@ -52,6 +54,7 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
 
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "trike")
         webView.navigationDelegate = self
+        window.delegate = self
         webView.onDropFiles = { [weak self] urls in
             urls.forEach { self?.state.open($0) }
             NSApp.activate()
@@ -115,6 +118,40 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         send("state", snapshot)
     }
 
+    /// ⌘+, ⌘- and ⌘0: the whole page larger or smaller, as VS Code zooms, kept for the next launch.
+    /// The page keeps the title bar row (the traffic lights' row) at its own size.
+    private static let zoomLevels: [Double] = [0.75, 0.85, 0.9, 1, 1.1, 1.2, 1.35, 1.5, 1.75, 2]
+
+    func zoom(_ step: Int) {
+        let current = webView.pageZoom
+        let levels = Self.zoomLevels
+        let index = levels.firstIndex { abs($0 - current) < 0.01 } ?? levels.firstIndex(of: 1)!
+        let next = step == 0 ? 1 : levels[min(max(index + step, 0), levels.count - 1)]
+        setZoom(next)
+    }
+
+    private func setZoom(_ zoom: Double) {
+        webView.pageZoom = zoom
+        // Zoom in focus mode lasts only while it's on, so it isn't kept.
+        if focusZoom == nil { UserDefaults.standard.set(zoom, forKey: "zoom") }
+        send("zoom", zoom)
+    }
+
+    /// The zoom before focus mode came on, to go back to as it goes off.
+    private var focusZoom: Double?
+
+    // MARK: Full screen
+
+    /// In full screen the title bar and its toolbar hide with the menu bar, coming down only
+    /// when the pointer goes to the top, so they don't cover the top of the page.
+    func window(_ window: NSWindow, willUseFullScreenPresentationOptions proposedOptions: NSApplication.PresentationOptions = []) -> NSApplication.PresentationOptions {
+        proposedOptions.union([.fullScreen, .autoHideMenuBar, .autoHideToolbar])
+    }
+
+    /// The page leaves no room for the traffic lights, which full screen hides.
+    func windowWillEnterFullScreen(_ notification: Notification) { send("fullScreen", true) }
+    func windowWillExitFullScreen(_ notification: Notification) { send("fullScreen", false) }
+
     /// The page owns the sidebar; the menu item only asks it to fold or unfold.
     func toggleSidebar() {
         send("toggleSidebar", nil)
@@ -154,6 +191,8 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         case "hello":
             pageReady = true
             var state = snapshot
+            state["zoom"] = webView.pageZoom
+            state["fullScreen"] = window.styleMask.contains(.fullScreen)
             state["openWeb"] = pendingWeb
             pendingWeb = []
             return (state, nil)
@@ -236,6 +275,30 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         case "gitHeadContents":
             guard let path = args as? String else { return (nil, "gitHeadContents needs a path") }
             return (await Task.detached { Git.headContents(of: path) }.value, nil)
+        case "appearance":
+            // "toggle" from focus mode's button.
+            guard args as? String == "toggle" else { return (nil, "appearance takes toggle") }
+            Appearance.toggle()
+            return (nil, nil)
+        case "focus":
+            // Focus mode coming on or going off: light or dark and zoom changed in it go back.
+            if args as? Bool == true {
+                Appearance.save()
+                focusZoom = webView.pageZoom
+            } else {
+                Appearance.restore()
+                if let before = focusZoom {
+                    focusZoom = nil
+                    setZoom(before)
+                }
+            }
+            return (nil, nil)
+        case "setFullScreen":
+            // Focus mode going full screen, or back; true when the window changed.
+            guard let wanted = args as? Bool else { return (nil, "setFullScreen needs true or false") }
+            guard window.styleMask.contains(.fullScreen) != wanted else { return (false, nil) }
+            window.toggleFullScreen(nil)
+            return (true, nil)
         case "closeItem":
             // An open item closed from its × in the sidebar or its tab, or with ⌘W.
             guard let path = args as? String else { return (nil, "closeItem needs a path") }

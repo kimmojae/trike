@@ -382,3 +382,13 @@
   text-underline-offset: 3px;
   font-family: var(--code-font, ui-monospace), ui-monospace, monospace;
 }
+
+/* Focus mode: the document in the middle, without its contents. */
+:global(html[data-focus]) .article {
+  margin: 0 auto;
+  padding-top: 48px;
+}
+
+:global(html[data-focus]) .toc {
+  display: none;
+}

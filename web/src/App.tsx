@@ -33,6 +33,7 @@ import { DoopOff } from './browser/DoopOff'
 import { FolderSearch } from './search/FolderSearch'
 import type { FindQuery } from './find/FindBar'
 import { useShortcuts } from './useShortcuts'
+import { FocusControls } from './FocusControls'
 import { useStored } from './useStored'
 import { applyTheme } from './theme'
 import styles from './App.module.css'
@@ -55,6 +56,10 @@ export function App() {
   // Files are being dragged over the window.
   const [dropHover, setDropHover] = useState(false)
   const sidebar = useSidebar()
+  // Focus mode (⇧⌘↩): the card alone, full screen, for reading a file or presenting it.
+  const [focus, setFocus] = useState(false)
+  // Whether focus mode put the window in full screen, so leaving it takes the window back.
+  const focusFullScreen = useRef(false)
   // Markdown shows rendered or as its source.
   const [view, setView] = useState<View>('preview')
   // Each open folder keeps its own tree (its tabs, open folders, the file shown) and mode while
@@ -71,6 +76,8 @@ export function App() {
 
   useEffect(() => on('dropHover', setDropHover), [])
   useEffect(() => on('quickOpen', () => setPaletteOpen(true)), [])
+  useEffect(() => on('toggleView', () => toggleView.current()), [])
+  useEffect(() => on('focus', () => setFocus((f) => !f)), [])
   useEffect(() => on('findInFolder', () => setSearching((n) => n + 1)), [])
   // Something inside an open folder was opened again: its folders open in the tree, and a file
   // opens in a tab.
@@ -97,11 +104,19 @@ export function App() {
       setState((s) => ({ ...s, theme }))
       applyTheme(theme)
     })
+    const zoom = (z: number) => document.documentElement.style.setProperty('--zoom', String(z))
+    const offZoom = on('zoom', zoom)
+    const fullScreen = (on_: boolean) => document.documentElement.toggleAttribute('data-full-screen', on_)
+    const offFullScreen = on('fullScreen', fullScreen)
     call<State>('hello').then((first) => {
       show(first)
+      if (first.zoom) zoom(first.zoom)
+      fullScreen(!!first.fullScreen)
       if (first.openWeb?.length) setWebQueue(first.openWeb)
     })
     return () => {
+      offZoom()
+      offFullScreen()
       offWeb()
       offState()
       offTheme()
@@ -158,6 +173,51 @@ export function App() {
   const openFile = (path: string) => {
     if (!root || !path.startsWith(root + '/')) return void call('openFile', path)
     updateTree((t) => show(expandTo(t, root, path), path, false))
+  }
+
+  const wasFocus = useRef(false)
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-focus', focus)
+    if (focus === wasFocus.current) return
+    wasFocus.current = focus
+    if (focus) {
+      // Light or dark and zoom changed in focus mode go back as it ends.
+      call('focus', true)
+      call<boolean>('setFullScreen', true).then((changed) => (focusFullScreen.current = !!changed))
+    } else {
+      call('focus', false)
+      if (focusFullScreen.current) {
+        focusFullScreen.current = false
+        call('setFullScreen', false)
+      }
+    }
+  }, [focus])
+  // Esc leaves it, unless it's for a field or the editor; so does leaving full screen.
+  useEffect(() => {
+    if (!focus) return
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement
+      if (event.key !== 'Escape' || target.isContentEditable || target.closest('input, textarea')) return
+      setFocus(false)
+    }
+    const offFullScreen = on('fullScreen', (full) => {
+      if (!full) {
+        focusFullScreen.current = false
+        setFocus(false)
+      }
+    })
+    window.addEventListener('keydown', onKey)
+    return () => {
+      offFullScreen()
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [focus])
+
+  // ⌘E switches the file shown between read and edit (rendered and source for HTML and SVG).
+  const toggleView = useRef(() => {})
+  toggleView.current = () => {
+    if (mode !== 'files' || !file || !isRendered(file)) return
+    setView((v) => (v === 'preview' ? (isMarkdown(file) ? 'split' : 'source') : 'preview'))
   }
 
   // ⌘W closes the tab shown: a folder's file or browser tab, or a file open on its own. A folder
@@ -290,15 +350,15 @@ export function App() {
               <div className={styles.segmented}>
                 {/* Markdown is read or edited, with its page beside, as in Obsidian; HTML and SVG
                     show rendered or as their source. */}
-                <button className={view === 'preview' ? styles.on : undefined} title={isMarkdown(file) ? 'Read' : 'Preview'} onClick={() => setView('preview')}>
+                <button className={view === 'preview' ? styles.on : undefined} title={isMarkdown(file) ? 'Read (⌘E)' : 'Preview (⌘E)'} onClick={() => setView('preview')}>
                   {isMarkdown(file) ? <ReadIcon /> : <EyeIcon />}
                 </button>
                 {isMarkdown(file) ? (
-                  <button className={view !== 'preview' ? styles.on : undefined} title="Edit" onClick={() => setView('split')}>
+                  <button className={view !== 'preview' ? styles.on : undefined} title="Edit (⌘E)" onClick={() => setView('split')}>
                     <EditIcon />
                   </button>
                 ) : (
-                  <button className={view === 'source' ? styles.on : undefined} title="Source" onClick={() => setView('source')}>
+                  <button className={view === 'source' ? styles.on : undefined} title="Source (⌘E)" onClick={() => setView('source')}>
                     <CodeIcon />
                   </button>
                 )}
@@ -425,6 +485,7 @@ export function App() {
         ) : (
           <Empty recents={state.recents} home={state.home} />
         )}
+        {focus && <FocusControls light={state.theme?.appearance === 'light'} />}
         {paletteOpen && root && tree && (
           <QuickOpen
             root={root}
