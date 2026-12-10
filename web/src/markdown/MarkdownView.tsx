@@ -4,6 +4,7 @@ import type { Token } from '../code/highlight'
 import { cached, colorize } from '../code/colorize'
 import { renderMarkdown } from './render'
 import { renderDiagram } from './diagram'
+import { renderMath } from './math'
 import styles from './MarkdownView.module.css'
 
 /** A Markdown document rendered, with its table of contents on the right. */
@@ -18,7 +19,7 @@ export function MarkdownView({ path, text, onOpenFile }: {
   const [current, setCurrent] = useState<string | null>(null)
 
   // The HTML goes in once per document; then its code blocks are coloured by the worker, and
-  // its diagrams drawn, each in place of its block once it is ready.
+  // its diagrams and math drawn, each in place of its source once it is ready.
   useLayoutEffect(() => {
     const el = article.current!
     el.innerHTML = html
@@ -41,6 +42,16 @@ export function MarkdownView({ path, text, onOpenFile }: {
           note.className = styles.diagramError
           note.textContent = `Can’t draw this diagram: ${error instanceof Error ? error.message : String(error)}`
           pre.after(note)
+        },
+      )
+    })
+    el.querySelectorAll<HTMLElement>('.math[data-tex]').forEach((node) => {
+      renderMath(node.dataset.tex ?? '', node.dataset.display === 'true').then(
+        (math) => live && (node.innerHTML = math),
+        (error) => {
+          if (!live) return
+          node.classList.add(styles.mathError)
+          node.title = error instanceof Error ? error.message : String(error)
         },
       )
     })

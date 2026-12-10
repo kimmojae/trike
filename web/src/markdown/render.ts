@@ -2,7 +2,12 @@ import MarkdownIt from 'markdown-it'
 import anchor from 'markdown-it-anchor'
 import footnote from 'markdown-it-footnote'
 import { tasklist } from '@mdit/plugin-tasklist'
+import { alert } from '@mdit/plugin-alert'
+import { tex } from '@mdit/plugin-tex'
+import { full as emoji } from 'markdown-it-emoji'
+import { parse as parseYaml } from 'yaml'
 import DOMPurify from 'dompurify'
+import { mathPlaceholder } from './math'
 
 export type Heading = { level: number; id: string; text: string }
 
@@ -12,10 +17,59 @@ function slugify(text: string) {
   return text.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-')
 }
 
+// Documents are drawn as GitHub draws them, so a README looks here as it will there: GitHub's
+// alerts (> [!NOTE] and the four others), :emoji: codes, and $…$ / $$…$$ / ```math math, which
+// is left as a placeholder for KaTeX to draw (MarkdownView). A $ before a space, as in money,
+// isn't math.
 const md = new MarkdownIt({ html: true, linkify: true })
   .use(anchor, { slugify, tabIndex: false })
   .use(footnote)
   .use(tasklist, { label: false })
+  .use(alert, {
+    titleRenderer: (tokens, i) => {
+      const name = tokens[i].markup
+      return `<p class="markdown-alert-title"><span class="markdown-alert-icon"></span>${name[0].toUpperCase()}${name.slice(1)}</p>\n`
+    },
+  })
+  .use(emoji)
+  .use(tex, { delimiters: 'dollars', mathFence: true, render: (content, display) => mathPlaceholder(content, display) })
+
+// YAML front matter (`---` lines at the very top) shows as GitHub shows it: a table of its keys
+// and values, rather than as a rule and a paragraph.
+const FRONT_MATTER = /^---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/
+
+function escape(text: string) {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}
+
+/** A value of the front matter as a table cell: lists and maps as tables of their own. */
+function cell(value: unknown): string {
+  if (Array.isArray(value)) return `<table><tbody><tr>${value.map((v) => `<td>${cell(v)}</td>`).join('')}</tr></tbody></table>`
+  if (value && typeof value === 'object') return table(value as Record<string, unknown>)
+  if (value instanceof Date) return escape(value.toISOString().slice(0, 10))
+  return value === null || value === undefined ? '' : escape(String(value))
+}
+
+function table(data: Record<string, unknown>) {
+  const keys = Object.keys(data)
+  return `<table><thead><tr>${keys.map((k) => `<th>${escape(k)}</th>`).join('')}</tr></thead><tbody><tr>${keys
+    .map((k) => `<td>${cell(data[k])}</td>`)
+    .join('')}</tr></tbody></table>`
+}
+
+/** The source without its front matter, and the front matter as a table, when it has some. */
+function frontMatter(source: string): { body: string; table: string } {
+  const match = FRONT_MATTER.exec(source)
+  if (!match) return { body: source, table: '' }
+  try {
+    const data = parseYaml(match[1])
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return { body: source, table: '' }
+    return { body: source.slice(match[0].length), table: `<div class="front-matter">${table(data as Record<string, unknown>)}</div>` }
+  } catch {
+    // Not YAML after all: the document as it is.
+    return { body: source, table: '' }
+  }
+}
 
 // The folder of the document being cleaned, for the hook below. Set around each call.
 let baseDir = ''
@@ -32,7 +86,8 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
 
 /** The document at `path` as clean HTML, with the headings for its table of contents. */
 export function renderMarkdown(source: string, path: string): { html: string; headings: Heading[] } {
-  const tokens = md.parse(source, {})
+  const { body, table } = frontMatter(source)
+  const tokens = md.parse(body, {})
   const headings: Heading[] = []
   tokens.forEach((token, i) => {
     const id = token.attrGet('id')
@@ -46,6 +101,6 @@ export function renderMarkdown(source: string, path: string): { html: string; he
   })
   baseDir = path.slice(0, path.lastIndexOf('/'))
   // The source may hold any HTML; keep what a document needs and drop scripts and handlers.
-  const html = DOMPurify.sanitize(md.renderer.render(tokens, md.options, {}))
+  const html = DOMPurify.sanitize(table + md.renderer.render(tokens, md.options, {}))
   return { html, headings }
 }

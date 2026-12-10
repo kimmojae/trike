@@ -21,7 +21,7 @@
 ## Features
 
 - **Files**: a file tree with git colours, tabs, and code highlighted by Shiki
-- **Markdown and HTML**: rendered, with a table of contents and the source a click away
+- **Markdown and HTML**: rendered as GitHub renders them (alerts, math, Mermaid, front matter), with a table of contents and the source a click away
 - **Everything else**: images, audio with its own player, and PDF, Office files and video through Quick Look
 - **Changes**: every changed file's diff against HEAD, side by side or inline
 - **Browser**: the dev servers running in the folder, found with `lsof`

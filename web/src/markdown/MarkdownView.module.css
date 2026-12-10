@@ -290,3 +290,91 @@
   font-size: 12px;
   color: rgb(var(--super-danger));
 }
+
+/* GitHub's alerts (> [!NOTE] and the four others), each in its own colour from the Rex theme,
+   with an icon drawn by a mask in that colour. */
+.article :global(.markdown-alert) {
+  --alert: rgb(var(--super-info));
+  margin: 0 0 14px;
+  padding: 2px 14px;
+  border-left: 3px solid var(--alert);
+}
+
+.article :global(.markdown-alert) > :last-child {
+  margin-bottom: 0;
+}
+
+.article :global(.markdown-alert-title) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 4px;
+  font-weight: 600;
+  color: var(--alert);
+}
+
+.article :global(.markdown-alert-icon) {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  background: var(--alert);
+  -webkit-mask: var(--icon) center / contain no-repeat;
+  mask: var(--icon) center / contain no-repeat;
+}
+
+.article :global(.markdown-alert-note) {
+  --alert: rgb(var(--super-info));
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4M12 8h.01'/%3E%3C/svg%3E");
+}
+
+.article :global(.markdown-alert-tip) {
+  --alert: rgb(var(--super-success));
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4'/%3E%3C/svg%3E");
+}
+
+.article :global(.markdown-alert-important) {
+  --alert: var(--super-tt-5);
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'/%3E%3Cpath d='M12 7v4M12 15h.01'/%3E%3C/svg%3E");
+}
+
+.article :global(.markdown-alert-warning) {
+  --alert: rgb(var(--super-warning));
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3'/%3E%3Cpath d='M12 9v4M12 17h.01'/%3E%3C/svg%3E");
+}
+
+.article :global(.markdown-alert-caution) {
+  --alert: rgb(var(--super-danger));
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9z'/%3E%3Cpath d='M12 8v4M12 16h.01'/%3E%3C/svg%3E");
+}
+
+/* Front matter, as GitHub shows it: a table above the document. */
+.article :global(.front-matter) {
+  margin-bottom: 20px;
+}
+
+.article :global(.front-matter) table {
+  margin: 0;
+}
+
+.article :global(.front-matter) td table {
+  font-size: 12px;
+}
+
+/* Math (math.ts): the source shows until KaTeX has drawn it; one that can't be drawn stays as
+   its source, underlined in the danger colour, with KaTeX's message as its tooltip. */
+.article :global(.math[data-display]) {
+  margin: 1em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  text-align: center;
+}
+
+.article :global(.katex) {
+  font-size: 1.08em;
+}
+
+.mathError {
+  text-decoration: underline wavy rgb(var(--super-danger));
+  text-underline-offset: 3px;
+  font-family: var(--code-font, ui-monospace), ui-monospace, monospace;
+}
