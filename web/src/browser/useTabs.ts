@@ -1,19 +1,10 @@
 import { useEffect, useState } from 'react'
 import { call, on, type BrowserState, type DevPort } from '../bridge'
+import { useStored } from '../useStored'
 
 /** A browser tab: its page is the shell's web view `${root}#${id}`. */
 export type Tab = { id: string; url: string | null }
 type FolderTabs = { tabs: Tab[]; active: string | null }
-
-const storageKey = 'browserTabs'
-
-function stored(): Record<string, FolderTabs> {
-  try {
-    return JSON.parse(localStorage.getItem(storageKey) ?? '{}')
-  } catch {
-    return {}
-  }
-}
 
 const newId = () => Math.random().toString(36).slice(2, 10)
 const originOf = (url: string | null) => {
@@ -28,7 +19,7 @@ const originOf = (url: string | null) => {
     one picked, and opening, picking and closing them. The first time a folder's browser opens,
     a tab shows its first dev server. */
 export function useTabs(root: string | null, active: boolean, ports: DevPort[] | null) {
-  const [all, setAll] = useState<Record<string, FolderTabs>>(stored)
+  const [all, setAll] = useStored<Record<string, FolderTabs>>('browserTabs', {})
   const [states, setStates] = useState<Record<string, BrowserState>>({})
   useEffect(() => on('browser', (state) => setStates((s) => ({ ...s, [state.key]: state }))), [])
 
@@ -39,12 +30,6 @@ export function useTabs(root: string | null, active: boolean, ports: DevPort[] |
     if (!root) return
     setAll((a) => ({ ...a, [root]: change(a[root] ?? { tabs: [], active: null }) }))
   }
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(all))
-    } catch {}
-  }, [all])
 
   // The first visit opens the folder's first dev server.
   useEffect(() => {
