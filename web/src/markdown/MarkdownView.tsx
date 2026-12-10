@@ -8,10 +8,14 @@ import { renderMath } from './math'
 import styles from './MarkdownView.module.css'
 
 /** A Markdown document rendered, with its table of contents on the right. */
-export function MarkdownView({ path, text, onOpenFile }: {
+export function MarkdownView({ path, text, onOpenFile, toc: withToc = true, onTask }: {
   path: string
   text: string
   onOpenFile: (path: string) => void
+  /** The table of contents on the right; off beside the editor, where there's no room. */
+  toc?: boolean
+  /** Ticks a task some other way than in the file, as beside the editor, in its text. */
+  onTask?: (line: number, checked: boolean) => void
 }) {
   const { html, headings } = useMemo(() => renderMarkdown(text, path), [text, path])
   const scroller = useRef<HTMLDivElement>(null)
@@ -93,7 +97,8 @@ export function MarkdownView({ path, text, onOpenFile }: {
     const box = event.target as HTMLInputElement
     if (box.matches?.('input[type="checkbox"][data-line]')) {
       const checked = box.checked
-      call('setTask', { path, line: Number(box.dataset.line), checked }).catch(() => (box.checked = !checked))
+      if (onTask) onTask(Number(box.dataset.line), checked)
+      else call('setTask', { path, line: Number(box.dataset.line), checked }).catch(() => (box.checked = !checked))
       return
     }
     const link = (event.target as Element).closest('a')
@@ -115,7 +120,7 @@ export function MarkdownView({ path, text, onOpenFile }: {
         <div className={styles.scroller} ref={scroller}>
           <article className={styles.article} ref={article} onClick={onClick} data-find />
         </div>
-        {toc.length > 1 && (
+        {withToc && toc.length > 1 && (
           <nav className={styles.toc}>
             <div className={styles.tocTitle}>Contents</div>
             {toc.map((h) => (

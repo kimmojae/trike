@@ -1,0 +1,58 @@
+/* The editor fills the card below the crumbs; a banner above it when the file changed on disk
+   under edited text, or couldn't be saved. */
+.root {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.editor {
+  flex: 1;
+  min-height: 0;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.banner {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 16px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgb(var(--super-warning) / 0.12);
+  font-size: 13px;
+  color: rgb(var(--super-text));
+}
+
+.banner span {
+  flex: 1;
+  min-width: 200px;
+}
+
+.banner button {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: rgb(var(--super-raised));
+  font: inherit;
+  font-size: 12px;
+  color: rgb(var(--super-text));
+}
+
+.banner button:hover {
+  background: var(--super-hover);
+}
+
+.banner .primary {
+  background: rgb(var(--super-accent-solid));
+  color: rgb(var(--super-accent-on-solid));
+}
+
+.banner .primary:hover {
+  background: rgb(var(--super-accent-solid));
+  filter: brightness(1.08);
+}

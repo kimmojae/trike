@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { call, on, type FileContent } from './bridge'
-import { FindBar, type FindQuery } from './find/FindBar'
+import { FindBar, type FindQuery, type FindResult } from './find/FindBar'
 import { useDomFind } from './find/domFind'
 import { useFind, useNativeFind } from './find/useFind'
 import { CodeView } from './code/CodeView'
 import { MarkdownView } from './markdown/MarkdownView'
+import type { EditorControl } from './markdown/MarkdownEditor'
 import { HtmlPreview } from './HtmlPreview'
 import { ImageView, isImage } from './ImageView'
 import { QuickLook, isQuickLook } from './QuickLook'
@@ -14,7 +15,8 @@ import { Notice } from './Notice'
 import { FileQuestion, FileText, FileX, Folder } from 'lucide-react'
 import styles from './FilePane.module.css'
 
-export type View = 'preview' | 'source'
+/** Rendered, or its source: a Markdown file's editable, with the rendered page beside it. */
+export type View = 'preview' | 'split' | 'source'
 
 export const isMarkdown = (path: string) => /\.(md|markdown|mdown|mkd)$/i.test(path)
 export const isHtml = (path: string) => /\.html?$/i.test(path)
@@ -36,19 +38,35 @@ export function FilePane({ path, root, view, covered, findAt, onOpenFile }: {
 }) {
   const [content, setContent] = useState<FileContent | null>(null)
   const body = useRef<HTMLDivElement>(null)
-  const html = isHtml(path) && view === 'preview'
+  // Only Markdown has a side by side view; anything else shows rendered in it.
+  const html = isHtml(path) && view !== 'source'
   // An SVG is an image too, its source a click away.
-  const image = isImage(path) && (!isSvg(path) || view === 'preview')
+  const image = isImage(path) && (!isSvg(path) || view !== 'source')
   // Documents, and any other file that isn't text, go to Quick Look.
   const audio = isAudio(path)
   const quickLook = !image && !audio && (isQuickLook(path) || content?.kind === 'binary')
 
-  // ⌘F finds in the text shown, or asks the native web view of a rendered HTML file.
+  // A Markdown file's source is editable, with the page beside it following the text as it's
+  // typed (hidden when the card is too narrow for both).
+  const editing = isMarkdown(path) && view !== 'preview' && content?.kind === 'text'
+  const [draft, setDraft] = useState<string | null>(null)
+  const draftTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const onDraft = (text: string) => {
+    clearTimeout(draftTimer.current)
+    draftTimer.current = setTimeout(() => setDraft(text), 150)
+  }
+  const editorControl = useRef<EditorControl | null>(null)
+
+  // ⌘F finds in the text shown, asks the native web view of a rendered HTML file, or searches
+  // the editor's text (which lays out only the lines in view, so the DOM can't be searched).
   let navigate = (_: 'next' | 'previous') => {}
   const find = useFind((direction) => navigate(direction), findAt)
-  const inText = useDomFind(body, html ? null : find.query)
+  const inText = useDomFind(body, html || editing ? null : find.query)
   const inPage = useNativeFind(`file:${path}`, html ? find.query : null)
-  const finder = html ? inPage : inText
+  const [editorResult, setEditorResult] = useState<FindResult>({ count: 0, current: undefined })
+  const editorStep = useRef<((direction: 'next' | 'previous') => void) | null>(null)
+  const inEditor = { result: editorResult, navigate: (d: 'next' | 'previous') => editorStep.current?.(d) }
+  const finder = html ? inPage : editing ? inEditor : inText
   navigate = finder.navigate
 
   // Read again when the file changes on disk, as editors do.
@@ -98,6 +116,32 @@ export function FilePane({ path, root, view, covered, findAt, onOpenFile }: {
             <AudioView path={path} size={content?.size ?? null} />
           ) : quickLook ? (
             <QuickLook path={path} covered={covered} />
+          ) : editing && content.kind === 'text' ? (
+            <Suspense>
+              <div className={styles.split}>
+                <div className={styles.pane}>
+                  <MarkdownEditor
+                    path={path}
+                    text={content.text}
+                    onSaved={(text) => setContent({ kind: 'text', size: new Blob([text]).size, text })}
+                    onChange={onDraft}
+                    control={editorControl}
+                    find={find.query}
+                    onFindResult={setEditorResult}
+                    findStep={editorStep}
+                  />
+                </div>
+                <div className={styles.pane}>
+                  <MarkdownView
+                    path={path}
+                    text={draft ?? content.text}
+                    onOpenFile={onOpenFile}
+                    toc={false}
+                    onTask={(line, checked) => editorControl.current?.toggleTask(line, checked)}
+                  />
+                </div>
+              </div>
+            </Suspense>
           ) : (
             content && <Contents path={path} content={content} view={view} onOpenFile={onOpenFile} />
           )}
@@ -132,3 +176,6 @@ function Contents({ path, content, view, onOpenFile }: {
       return <Notice icon={<FileX />} title="Can’t read this file" detail="It may have been moved or deleted." />
   }
 }
+
+// The editor is large; it loads the first time a Markdown file's source is shown.
+const MarkdownEditor = lazy(() => import('./markdown/MarkdownEditor').then((m) => ({ default: m.MarkdownEditor })))

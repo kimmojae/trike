@@ -252,6 +252,15 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
             guard let path = args as? String else { return (nil, "openInEditor needs a path") }
             Editors.open(path)
             return (nil, nil)
+        case "writeFile":
+            // The Markdown editor saving: { saved: true }, or { changed: what the file holds now }.
+            guard let a = args as? [String: Any], let path = a["path"] as? String, let text = a["text"] as? String
+            else { return (nil, "writeFile needs a path and a text") }
+            switch FileWriter.write(path: path, text: text, expected: a["expected"] as? String) {
+            case .saved: return (["saved": true], nil)
+            case .changed(let current): return (["changed": current], nil)
+            case .failed(let problem): return (nil, problem)
+            }
         case "setTask":
             // A checkbox clicked in a Markdown preview.
             guard let a = args as? [String: Any], let path = a["path"] as? String, let line = a["line"] as? Int,

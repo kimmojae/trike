@@ -31,3 +31,28 @@
   overflow: auto;
 }
 
+
+/* A Markdown file's editor with its page beside it, half and half; the editor alone when the
+   card is too narrow for both. */
+.split {
+  height: 100%;
+  display: flex;
+  container-type: inline-size;
+}
+
+@container (max-width: 700px) {
+  .split .pane + .pane {
+    display: none;
+  }
+}
+
+.pane {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.split .pane + .pane {
+  border-left: 1px solid rgb(var(--super-border));
+}

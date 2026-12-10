@@ -1,12 +1,13 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { call, on, type State } from './bridge'
-import { FilePane, isRendered, type View } from './FilePane'
+import { FilePane, isMarkdown, isRendered, type View } from './FilePane'
 import { nameOf, Sidebar, type TreeState } from './sidebar/Sidebar'
 import { close, emptyTree, expandTo, savedTrees, show, toggle } from './sidebar/treeState'
 import { useSidebar } from './sidebar/useSidebar'
 import { Tabs } from './Tabs'
 import { SFSymbol } from './SFSymbol'
 import {
+  BookOpen as ReadIcon,
   Code as CodeIcon,
   Columns2 as SplitIcon,
   ExternalLink as ExternalIcon,
@@ -15,6 +16,7 @@ import {
   GitBranch as BranchIcon,
   Globe as GlobeIcon,
   Palette as DesignIcon,
+  PencilLine as EditIcon,
   Rows2 as UnifiedIcon,
 } from 'lucide-react'
 import { QuickOpen } from './QuickOpen'
@@ -286,12 +288,20 @@ export function App() {
           <div className={styles.actions}>
             {mode === 'files' && file && isRendered(file) && (
               <div className={styles.segmented}>
-                <button className={view === 'preview' ? styles.on : undefined} title="Preview" onClick={() => setView('preview')}>
-                  <EyeIcon />
+                {/* Markdown is read or edited, with its page beside, as in Obsidian; HTML and SVG
+                    show rendered or as their source. */}
+                <button className={view === 'preview' ? styles.on : undefined} title={isMarkdown(file) ? 'Read' : 'Preview'} onClick={() => setView('preview')}>
+                  {isMarkdown(file) ? <ReadIcon /> : <EyeIcon />}
                 </button>
-                <button className={view === 'source' ? styles.on : undefined} title="Source" onClick={() => setView('source')}>
-                  <CodeIcon />
-                </button>
+                {isMarkdown(file) ? (
+                  <button className={view !== 'preview' ? styles.on : undefined} title="Edit" onClick={() => setView('split')}>
+                    <EditIcon />
+                  </button>
+                ) : (
+                  <button className={view === 'source' ? styles.on : undefined} title="Source" onClick={() => setView('source')}>
+                    <CodeIcon />
+                  </button>
+                )}
               </div>
             )}
             {mode === 'changes' && (
