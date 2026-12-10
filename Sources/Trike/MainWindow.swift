@@ -247,6 +247,9 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
             guard let path = args as? String else { return (nil, "openInEditor needs a path") }
             Editors.open(path)
             return (nil, nil)
+        case "openDoopBox":
+            DoopBox.open()
+            return (nil, nil)
         case "revealInFinder":
             guard let path = args as? String else { return (nil, "revealInFinder needs a path") }
             NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: path)])

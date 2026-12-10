@@ -40,9 +40,14 @@
   color: rgb(var(--super-text-secondary));
 }
 
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 18px;
+}
+
 .action {
   height: 28px;
-  margin-top: 18px;
   padding: 0 12px;
   border: 0;
   border-radius: 7px;
@@ -52,6 +57,20 @@
   color: rgb(var(--super-text));
 }
 
-.action:hover {
+.action:hover:not(:disabled) {
   background: var(--super-hover);
+}
+
+.action:disabled {
+  opacity: 0.6;
+}
+
+.primary {
+  background: rgb(var(--super-accent-solid));
+  color: rgb(var(--super-accent-on-solid));
+}
+
+.primary:hover:not(:disabled) {
+  background: rgb(var(--super-accent-solid));
+  filter: brightness(1.08);
 }

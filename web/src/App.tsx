@@ -25,6 +25,7 @@ import { useTabs } from './browser/useTabs'
 import browserStyles from './browser/Browser.module.css'
 import { toURL, useBrowser } from './browser/useBrowser'
 import { isCanvas, openCanvasNamed, repoCanvas } from './browser/doop'
+import { DoopOff } from './browser/DoopOff'
 import { FolderSearch } from './search/FolderSearch'
 import type { FindQuery } from './find/FindBar'
 import { applyTheme } from './theme'
@@ -127,6 +128,7 @@ export function App() {
     theme: null,
     codeFont: null,
     doop: null,
+    doopBox: false,
   })
   // ⌘P's palette is open.
   const [paletteOpen, setPaletteOpen] = useState(false)
@@ -280,9 +282,9 @@ export function App() {
       }),
     [],
   )
-  // Changes need a repo, Design mode a Doop (Settings', or the one the repo names); the browser
-  // only a folder.
-  const doop = (root && named[root] && originOf(named[root]!)) || (state.doop ? toURL(state.doop) : null)
+  // Changes need a repo, Design mode a Doop set in Settings (only those who use Doop see it;
+  // the canvas a repo names then picks which page opens); the browser only a folder.
+  const doop = state.doop ? (root && named[root] && originOf(named[root]!)) || toURL(state.doop) : null
   const saved = root ? modes[root] : undefined
   const mode: Mode = saved === 'browser' || (saved === 'changes' && repo) || (saved === 'design' && doop) ? saved : 'files'
   const setMode = (next: Mode) => root && setModes((all) => ({ ...all, [root]: next }))
@@ -562,14 +564,18 @@ export function App() {
             )}
           </>
         ) : mode === 'design' && root && designKey && doop && root in named ? (
-          <BrowserPage
-            key={designKey}
-            viewKey={designKey}
-            home={named[root] ?? designHome[root] ?? doop}
-            state={design.state}
-            go={design.go}
-            covered={paletteOpen}
-          />
+          design.state?.error ? (
+            <DoopOff doop={doop} doopBox={state.doopBox} retry={() => design.go('reload')} />
+          ) : (
+            <BrowserPage
+              key={designKey}
+              viewKey={designKey}
+              home={named[root] ?? designHome[root] ?? doop}
+              state={design.state}
+              go={design.go}
+              covered={paletteOpen}
+            />
+          )
         ) : mode === 'changes' ? (
           changes &&
           (changes.files.length ? (

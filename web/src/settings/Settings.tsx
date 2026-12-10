@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ChevronsUpDown, Palette, Search, Settings as GearIcon, type LucideIcon } from 'lucide-react'
+import { Check, ChevronsUpDown, Palette, Search, Settings as GearIcon, type LucideIcon } from 'lucide-react'
 import { call, on, type Settings as State, type Theme } from '../bridge'
 import { applyTheme } from '../theme'
 import styles from './Settings.module.css'
@@ -104,7 +104,7 @@ function General({ state }: { state: State }) {
         </Row>
       </Group>
       <Group title="Design">
-        <Row title="Doop" detail="Your Doop's address, such as localhost:4300. A Design mode then shows its canvases beside each folder.">
+        <Row title="Doop" detail="Your Doop's address, such as localhost:4300 or https://doop.design. It shows the Design button; leave it empty if you don't use Doop.">
           <Address value={state.doop ?? ''} placeholder="localhost:4300" onSave={(text) => call('setDoop', text)} />
         </Row>
       </Group>
@@ -167,20 +167,34 @@ function ThemeGroup({ appearance, state }: { appearance: 'light' | 'dark'; state
   )
 }
 
-/** A text field that saves when it is left or return is pressed. */
+/** A text field that saves when it is left or return is pressed, with a check beside it for a
+    moment once it has. */
 function Address({ value, placeholder, onSave }: { value: string; placeholder: string; onSave: (text: string) => void }) {
   const [text, setText] = useState(value)
+  const [saved, setSaved] = useState(false)
   useEffect(() => setText(value), [value])
+  useEffect(() => {
+    if (!saved) return
+    const hide = setTimeout(() => setSaved(false), 1600)
+    return () => clearTimeout(hide)
+  }, [saved])
   return (
-    <input
-      className={styles.field}
-      value={text}
-      placeholder={placeholder}
-      spellCheck={false}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={() => text !== value && onSave(text)}
-      onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-    />
+    <div className={styles.fieldWrap}>
+      <Check className={saved ? `${styles.saved} ${styles.shown}` : styles.saved} size={14} strokeWidth={2.25} aria-label="Saved" />
+      <input
+        className={styles.field}
+        value={text}
+        placeholder={placeholder}
+        spellCheck={false}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={() => {
+          if (text.trim() === value) return
+          onSave(text)
+          setSaved(true)
+        }}
+        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+      />
+    </div>
   )
 }
 

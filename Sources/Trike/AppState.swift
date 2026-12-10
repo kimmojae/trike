@@ -125,6 +125,7 @@ final class AppState {
             "theme": theme?.json ?? NSNull(),
             "codeFont": RexThemes.terminalFont() ?? NSNull(),
             "doop": UserDefaults.standard.string(forKey: "doopURL") ?? NSNull(),
+            "doopBox": DoopBox.isInstalled,
         ]
     }
 }

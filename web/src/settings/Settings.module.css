@@ -226,7 +226,25 @@
   background: rgb(var(--super-border));
 }
 
-/* A text field in a row, filled as the search field is. */
+/* A text field in a row, filled as the search field is, with a check left of it once saved. */
+.fieldWrap {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.saved {
+  color: rgb(var(--super-success));
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.saved.shown {
+  opacity: 1;
+  transition: none;
+}
+
 .field {
   flex: none;
   width: 200px;

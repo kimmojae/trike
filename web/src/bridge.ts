@@ -66,6 +66,8 @@ export type State = {
   codeFont: string | null
   /** Doop's address, set in Settings: the Design mode shows it. */
   doop: string | null
+  /** Whether DoopBox, which runs Doop locally, is installed. */
+  doopBox: boolean
   /** Web addresses that arrived before the page was ready (in `hello` only). */
   openWeb?: string[]
 }
@@ -141,6 +143,7 @@ async function standIn(name: string): Promise<unknown> {
         theme: null,
         codeFont: null,
         doop: null,
+        doopBox: false,
       } satisfies State
     case 'readFile':
       return { kind: 'text', size: 0, text: "import { useState } from 'react'\n\n// A sample shown in a plain browser.\nexport function Counter() {\n  const [n, setN] = useState(0)\n  return <button onClick={() => setN(n + 1)}>{n}</button>\n}\n" } satisfies FileContent
