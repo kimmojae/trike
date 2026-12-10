@@ -230,9 +230,12 @@
   list-style: none;
 }
 
+/* The native checkbox, level with the text as GitHub's stylesheet places it (which holds in
+   Safari's WebKit too). GitHub keeps a space after the box; the task list plugin drops it, so
+   the gap is margin here, the text staying where it was. */
 .article :global(.task-list-item-checkbox) {
-  margin: 0 6px 0 -20px;
-  vertical-align: -1px;
+  margin: 0 0.45em 0.25em -1.65em;
+  vertical-align: middle;
   accent-color: var(--super-accent);
   cursor: pointer;
 }
