@@ -24,7 +24,7 @@ function slugify(text: string) {
 const md = new MarkdownIt({ html: true, linkify: true })
   .use(anchor, { slugify, tabIndex: false })
   .use(footnote)
-  .use(tasklist, { label: false })
+  .use(tasklist, { label: false, disabled: false })
   .use(alert, {
     titleRenderer: (tokens, i) => {
       const name = tokens[i].markup
@@ -57,17 +57,23 @@ function table(data: Record<string, unknown>) {
     .join('')}</tr></tbody></table>`
 }
 
-/** The source without its front matter, and the front matter as a table, when it has some. */
-function frontMatter(source: string): { body: string; table: string } {
+/** The source without its front matter, the front matter as a table, and how many lines it
+    took, when it has some. */
+function frontMatter(source: string): { body: string; table: string; lines: number } {
   const match = FRONT_MATTER.exec(source)
-  if (!match) return { body: source, table: '' }
+  const none = { body: source, table: '', lines: 0 }
+  if (!match) return none
   try {
     const data = parseYaml(match[1])
-    if (!data || typeof data !== 'object' || Array.isArray(data)) return { body: source, table: '' }
-    return { body: source.slice(match[0].length), table: `<div class="front-matter">${table(data as Record<string, unknown>)}</div>` }
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return none
+    return {
+      body: source.slice(match[0].length),
+      table: `<div class="front-matter">${table(data as Record<string, unknown>)}</div>`,
+      lines: match[0].split('\n').length - 1,
+    }
   } catch {
     // Not YAML after all: the document as it is.
-    return { body: source, table: '' }
+    return none
   }
 }
 
@@ -86,10 +92,13 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
 
 /** The document at `path` as clean HTML, with the headings for its table of contents. */
 export function renderMarkdown(source: string, path: string): { html: string; headings: Heading[] } {
-  const { body, table } = frontMatter(source)
+  const { body, table, lines } = frontMatter(source)
   const tokens = md.parse(body, {})
   const headings: Heading[] = []
   tokens.forEach((token, i) => {
+    // A task's checkbox knows its line in the file, so a click can tick it there.
+    const box = token.type === 'inline' && token.map ? token.children?.find((t) => t.type === 'checkbox_input') : undefined
+    if (box) box.attrSet('data-line', String(token.map![0] + lines))
     const id = token.attrGet('id')
     if (token.type === 'heading_open' && id) {
       const text = (tokens[i + 1].children ?? [])

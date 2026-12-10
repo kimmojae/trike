@@ -247,6 +247,12 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
             guard let path = args as? String else { return (nil, "openInEditor needs a path") }
             Editors.open(path)
             return (nil, nil)
+        case "setTask":
+            // A checkbox clicked in a Markdown preview.
+            guard let a = args as? [String: Any], let path = a["path"] as? String, let line = a["line"] as? Int,
+                  let checked = a["checked"] as? Bool else { return (nil, "setTask needs a path, a line and checked") }
+            if let problem = TaskList.set(path: path, line: line, checked: checked) { return (nil, problem) }
+            return (true, nil)
         case "openDoopBox":
             DoopBox.open()
             return (nil, nil)

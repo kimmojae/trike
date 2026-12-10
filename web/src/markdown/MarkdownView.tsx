@@ -86,8 +86,16 @@ export function MarkdownView({ path, text, onOpenFile }: {
     return () => view.removeEventListener('scroll', update)
   }, [headings])
 
+  // A task's checkbox ticks it in the file (`- [ ]` becomes `- [x]`); the preview then shows the
+  // file as it is now. If the file has changed under it, the box goes back.
   // Links never move the page: anchors scroll, web links open in the browser, files open here.
   const onClick = (event: MouseEvent) => {
+    const box = event.target as HTMLInputElement
+    if (box.matches?.('input[type="checkbox"][data-line]')) {
+      const checked = box.checked
+      call('setTask', { path, line: Number(box.dataset.line), checked }).catch(() => (box.checked = !checked))
+      return
+    }
     const link = (event.target as Element).closest('a')
     const href = link?.getAttribute('href')
     if (!href) return

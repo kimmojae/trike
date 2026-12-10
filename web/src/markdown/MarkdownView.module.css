@@ -234,6 +234,7 @@
   margin: 0 6px 0 -20px;
   vertical-align: -1px;
   accent-color: var(--super-accent);
+  cursor: pointer;
 }
 
 /* Footnotes. */
