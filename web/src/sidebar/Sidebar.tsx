@@ -3,7 +3,7 @@ import { call, type Item } from '../bridge'
 import { iconFor } from './icons'
 import { Tree } from './Tree'
 import styles from './Sidebar.module.css'
-import { GitBranch, Plus } from 'lucide-react'
+import { GitBranch, Plus, X } from 'lucide-react'
 
 export const nameOf = (path: string) => path.split('/').filter(Boolean).pop() ?? path
 
@@ -60,7 +60,19 @@ export function Sidebar({ items, selected, tree, panel, onToggle, onOpen, onPin 
               <img src={iconFor(item.kind === 'folder' ? '' : nameOf(item.path), item.kind === 'folder')} alt="" />
             </span>
             <span className={styles.itemName}>{nameOf(item.path)}</span>
+            {/* The ⌘ key to pick it; hovered, as in Rex, a × to close it in its place. */}
             {i < 9 && <span className={styles.key}>⌘{i + 1}</span>}
+            <span
+              className={styles.close}
+              role="button"
+              title="Close"
+              onClick={(event) => {
+                event.stopPropagation()
+                call('closeItem', item.path)
+              }}
+            >
+              <X size={12} />
+            </span>
           </button>
         ))}
       </div>

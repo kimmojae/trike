@@ -158,12 +158,15 @@ export function App() {
     updateTree((t) => show(expandTo(t, root, path), path, false))
   }
 
-  // ⌘W closes the tab shown, and the window once no tab is left.
+  // ⌘W closes the tab shown: a folder's file or browser tab, or a file open on its own. A folder
+  // itself is closed from the sidebar, so ⌘W never closes it, and the window closes only once
+  // nothing is open.
   const closeTab = useRef(() => {})
   closeTab.current = () => {
     if (mode === 'browser' && tabs.current) tabs.close(tabs.current.id)
     else if (tree?.file) updateTree((t) => close(t, t.file!))
-    else call('closeWindow')
+    else if (selected?.kind === 'file') call('closeItem', selected.path)
+    else if (!selected) call('closeWindow')
   }
   useEffect(() => on('closeTab', () => closeTab.current()), [])
 
@@ -176,7 +179,7 @@ export function App() {
         title={sidebar.open ? 'Hide Sidebar (⌃⌘S)' : 'Show Sidebar (⌃⌘S)'}
         onClick={sidebar.toggle}
       >
-        <SFSymbol name="sidebar.left" size={18} />
+        <SFSymbol name="sidebar.left" size={20} />
       </button>
       <aside className={styles.sidebar} style={sidebar.open ? { width: sidebar.width } : undefined}>
         {sidebar.open && (
@@ -269,7 +272,14 @@ export function App() {
               onClose={(path) => updateTree((t) => close(t, path))}
             />
           ) : selected?.kind === 'file' ? (
-            <Tabs tabs={[selected.path]} active={selected.path} preview={null} onSelect={() => {}} onPin={() => {}} />
+            <Tabs
+              tabs={[selected.path]}
+              active={selected.path}
+              preview={null}
+              onSelect={() => {}}
+              onPin={() => {}}
+              onClose={() => call('closeItem', selected.path)}
+            />
           ) : (
             <span className={styles.title}>{selected ? nameOf(selected.path) : ''}</span>
           )}

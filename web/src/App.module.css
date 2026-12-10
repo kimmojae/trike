@@ -40,13 +40,14 @@
 
 /* Beside the traffic lights (they end 79px from the left), in the same place whether the
    sidebar is open or not, like Rex. */
+/* Sized as Rex's sidebar button: its centre stays where it was, 102px in and 26px down. */
 .sidebarToggle {
   position: fixed;
-  top: 12px;
-  left: 88px;
+  top: 11px;
+  left: 87px;
   z-index: 1;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   display: grid;
   place-items: center;
   padding: 0;

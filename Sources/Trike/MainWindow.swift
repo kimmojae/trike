@@ -236,6 +236,11 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         case "gitHeadContents":
             guard let path = args as? String else { return (nil, "gitHeadContents needs a path") }
             return (await Task.detached { Git.headContents(of: path) }.value, nil)
+        case "closeItem":
+            // An open item closed from its × in the sidebar or its tab, or with ⌘W.
+            guard let path = args as? String else { return (nil, "closeItem needs a path") }
+            state.close(path)
+            return (nil, nil)
         case "closeWindow":
             window.performClose(nil)
             return (nil, nil)

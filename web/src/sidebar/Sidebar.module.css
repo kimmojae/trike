@@ -123,6 +123,30 @@
   color: rgb(var(--super-text-tertiary));
 }
 
+/* An item's ×, in place of its ⌘ key while the item is hovered, as in Rex. */
+.close {
+  width: 18px;
+  height: 18px;
+  display: none;
+  place-items: center;
+  margin-right: -4px;
+  border-radius: 5px;
+  color: rgb(var(--super-text-secondary));
+}
+
+.close:hover {
+  background: var(--super-hover);
+  color: rgb(var(--super-text));
+}
+
+.item:hover .key {
+  display: none;
+}
+
+.item:hover .close {
+  display: grid;
+}
+
 .divider {
   height: 1px;
   margin: 8px 16px;
