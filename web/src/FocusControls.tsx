@@ -1,15 +1,26 @@
-import { Moon, Sun } from 'lucide-react'
 import { call } from './bridge'
+import { SFSymbol } from './SFSymbol'
 import styles from './FocusControls.module.css'
 
-/** Focus mode's button for light or dark, this time only, which shows only while the pointer
-    is in the top right corner, so a presented page stays clean. Esc leaves focus mode. */
-export function FocusControls({ light }: { light: boolean }) {
+/** Focus mode's buttons, which show only while the pointer is in the top right corner, so a
+    presented page stays clean: a Markdown file's contents hidden or shown, and light or dark,
+    this time only. Esc leaves focus mode. */
+export function FocusControls({ light, contents, onContents }: {
+  light: boolean
+  /** The contents beside a Markdown file are shown (null: the file has none). */
+  contents: boolean | null
+  onContents: () => void
+}) {
   return (
     <div className={styles.corner}>
       <div className={styles.controls}>
+        {contents !== null && (
+          <button title={contents ? 'Hide Contents' : 'Show Contents'} onClick={onContents}>
+            <SFSymbol name="sidebar.right" size={20} />
+          </button>
+        )}
         <button title={light ? 'Dark (⌥⌘L)' : 'Light (⌥⌘L)'} onClick={() => call('appearance', 'toggle')}>
-          {light ? <Moon /> : <Sun />}
+          <SFSymbol name={light ? 'moon' : 'sun.max'} size={16} />
         </button>
       </div>
     </div>

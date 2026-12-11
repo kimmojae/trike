@@ -1,0 +1,52 @@
+import AppKit
+
+/// ⇧⌘P's palette lists the main menu's items, so a command added to the menu shows there with
+/// its shortcut, and picking one does what the menu would.
+@MainActor
+enum Commands {
+    /// Text editing acts on whatever has focus, the palette's own field once it's open.
+    private static let skipped: Set<Selector> = [
+        Selector(("undo:")), Selector(("redo:")), #selector(NSText.cut(_:)), #selector(NSText.copy(_:)),
+        #selector(NSText.paste(_:)), #selector(NSText.selectAll(_:)), #selector(AppDelegate.commandPalette(_:)),
+    ]
+
+    /// Each item as { id, title, menu, key }, the id being where it sits in the menu.
+    static func list() -> [[String: Any]] {
+        var list: [[String: Any]] = []
+        for (m, top) in (NSApp.mainMenu?.items ?? []).enumerated() {
+            for (i, item) in (top.submenu?.items ?? []).enumerated() {
+                guard let action = item.action, !item.isSeparatorItem, !skipped.contains(action) else { continue }
+                list.append(["id": "\(m).\(i)", "title": item.title.replacingOccurrences(of: "…", with: ""),
+                             "menu": top.title, "key": shortcut(item)])
+            }
+        }
+        return list
+    }
+
+    static func run(_ id: String) {
+        let at = id.split(separator: ".").compactMap { Int($0) }
+        guard at.count == 2, let menu = NSApp.mainMenu?.items[safe: at[0]]?.submenu,
+              let item = menu.items[safe: at[1]], let action = item.action else { return }
+        NSApp.sendAction(action, to: item.target, from: item)
+    }
+
+    /// As the menu shows it: ⌃⌥⇧⌘ and the key.
+    private static func shortcut(_ item: NSMenuItem) -> String {
+        guard !item.keyEquivalent.isEmpty else { return "" }
+        let mods = item.keyEquivalentModifierMask
+        var text = ""
+        if mods.contains(.control) { text += "⌃" }
+        if mods.contains(.option) { text += "⌥" }
+        if mods.contains(.shift) { text += "⇧" }
+        if mods.contains(.command) { text += "⌘" }
+        switch item.keyEquivalent {
+        case "\r": text += "↩"
+        default: text += item.keyEquivalent.uppercased()
+        }
+        return text
+    }
+}
+
+private extension Array {
+    subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
+}

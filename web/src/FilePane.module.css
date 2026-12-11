@@ -41,8 +41,13 @@
 }
 
 @container (max-width: 700px) {
-  .split .pane + .pane {
+  .split .divider,
+  .split .divider + .pane {
     display: none;
+  }
+
+  .split > .pane:first-child {
+    flex: 1;
   }
 }
 
@@ -53,8 +58,30 @@
   overflow: hidden;
 }
 
-.split .pane + .pane {
-  border-left: 1px solid rgb(var(--super-border));
+.split > .pane:first-child {
+  flex: 0 0 calc(var(--ratio, 0.5) * 100%);
+}
+
+/* A line between the editor and its page, with a wider edge to drag. */
+.divider {
+  position: relative;
+  flex: none;
+  width: 1px;
+  background: rgb(var(--super-border));
+}
+
+.divider::before {
+  content: '';
+  position: absolute;
+  inset: 0 -3px;
+  z-index: 1;
+  cursor: col-resize;
+}
+
+/* While the divider is dragged: the cursor holds, and no text is picked up on the way. */
+:global(html).resizing {
+  cursor: col-resize;
+  user-select: none;
 }
 
 /* Focus mode: the file without where it is. */

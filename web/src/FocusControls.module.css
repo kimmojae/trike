@@ -1,4 +1,4 @@
-/* Focus mode's light or dark button, hidden until the pointer comes to the top right corner. */
+/* Focus mode's buttons, hidden until the pointer comes to the top right corner. */
 .corner {
   position: fixed;
   top: 0;
@@ -14,10 +14,7 @@
 
 .controls {
   display: flex;
-  padding: 3px;
-  border-radius: 9px;
-  background: rgb(var(--super-raised) / 0.9);
-  box-shadow: 0 0 0 1px rgb(var(--super-border));
+  gap: 4px;
   opacity: 0;
   transition: opacity 0.15s;
 }
@@ -26,9 +23,10 @@
   opacity: 1;
 }
 
+/* As the sidebar's buttons are: the icon alone until the pointer is on it. */
 .controls button {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   display: grid;
   place-items: center;
   padding: 0;
@@ -41,9 +39,4 @@
 .controls button:hover {
   background: var(--super-hover);
   color: rgb(var(--super-text));
-}
-
-.controls svg {
-  width: 15px;
-  height: 15px;
 }

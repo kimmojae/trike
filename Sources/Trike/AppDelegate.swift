@@ -135,6 +135,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mainWindow?.send("quickOpen", nil)
     }
 
+    /// ⇧⌘P: the same palette, listing the menu's commands.
+    @objc func commandPalette(_ sender: Any?) {
+        mainWindow?.send("commandPalette", nil)
+    }
+
     /// ⌘F, ⌘G, ⇧⌘G: the view shown finds in its own text.
     @objc func find(_ sender: Any?) { mainWindow?.send("find", "open") }
     @objc func findNext(_ sender: Any?) { mainWindow?.send("find", "next") }
@@ -194,6 +199,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item("Find in Folder…", #selector(findInFolder(_:)), "f", [.command, .shift]),
         ])
         add("View", [
+            item("Command Palette…", #selector(commandPalette(_:)), "p", [.command, .shift]),
+            .separator(),
             item("Read / Edit", #selector(toggleEditing(_:)), "e"),
             item("Focus", #selector(toggleFocus(_:)), "\r", [.command, .shift]),
             item("Switch Light and Dark", #selector(toggleAppearance(_:)), "l", [.command, .option]),

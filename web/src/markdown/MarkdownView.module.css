@@ -66,9 +66,10 @@
   background: var(--super-selected);
 }
 
-/* The document itself. */
+/* The document itself, centred in the room it has, as Obsidian and Typora set a page. */
 .article {
   max-width: 816px;
+  margin: 0 auto;
   padding: 28px 48px 64px;
   font-size: 15px;
   line-height: 1.65;
@@ -385,10 +386,15 @@
 
 /* Focus mode: the document in the middle, without its contents. */
 :global(html[data-focus]) .article {
-  margin: 0 auto;
   padding-top: 48px;
 }
 
+/* Focus mode: the contents as always, a little lower, level with the page's first line. */
 :global(html[data-focus]) .toc {
+  padding-top: 48px;
+}
+
+/* Put away from focus mode's corner. */
+:global(html[data-no-contents]) .toc {
   display: none;
 }

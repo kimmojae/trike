@@ -45,11 +45,11 @@
    (--zoom, set from ⌘+ and ⌘-). */
 .sidebarToggle {
   position: fixed;
-  top: calc(11px / var(--zoom, 1));
-  left: calc(87px / var(--zoom, 1));
+  top: calc(13px / var(--zoom, 1));
+  left: calc(89px / var(--zoom, 1));
   z-index: 1;
-  width: calc(30px / var(--zoom, 1));
-  height: calc(30px / var(--zoom, 1));
+  width: calc(26px / var(--zoom, 1));
+  height: calc(26px / var(--zoom, 1));
   display: grid;
   place-items: center;
   padding: 0;
@@ -73,6 +73,39 @@
 .titlebar {
   height: calc(52px / var(--zoom, 1));
   flex: none;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: calc(4px / var(--zoom, 1));
+  padding: 0 calc(9px / var(--zoom, 1));
+}
+
+/* Level with the sidebar button, and as big. */
+.titleButton {
+  width: calc(26px / var(--zoom, 1));
+  height: calc(26px / var(--zoom, 1));
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: rgb(var(--super-text-secondary));
+}
+
+.titleButton > span {
+  width: calc(14px / var(--zoom, 1)) !important;
+  height: calc(14px / var(--zoom, 1)) !important;
+}
+
+/* The folded sidebar is 6px wide: the buttons would peek out of its edge. */
+.collapsed .titleButton {
+  display: none;
+}
+
+.titleButton:hover {
+  background: var(--super-hover);
+  color: rgb(var(--super-text));
 }
 
 .card {
@@ -150,8 +183,6 @@
   width: 17px;
   height: 17px;
   border-radius: 4px;
-  /* A dark icon (Grok Build's) would melt into a dark header without its edge. */
-  box-shadow: 0 0 0 1px rgb(var(--super-border));
 }
 
 /* The number of changes beside the Changes icon, so the icon stays whole. */
@@ -169,7 +200,7 @@
 }
 
 .segmented button {
-  width: 28px;
+  width: 26px;
   height: 26px;
   display: grid;
   place-items: center;
@@ -198,8 +229,8 @@
 }
 
 :global(html[data-full-screen]) .sidebarToggle {
-  top: calc(6px / var(--zoom, 1));
-  left: calc(12px / var(--zoom, 1));
+  top: calc(8px / var(--zoom, 1));
+  left: calc(14px / var(--zoom, 1));
 }
 
 :global(html[data-full-screen]) .collapsed .cardHeader {

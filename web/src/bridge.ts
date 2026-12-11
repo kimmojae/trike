@@ -40,6 +40,9 @@ export type Changes = { top: string; files: Change[]; patch: string }
 /** A port a program running in the open folder listens on, such as a dev server, from `devPorts`. */
 export type DevPort = { port: number; name: string }
 
+/** An item of the main menu, from `commands`, run with `runCommand`. */
+export type MenuCommand = { id: string; title: string; menu: string; key: string }
+
 /** Where a folder's browser is, sent as the page in it moves. */
 export type BrowserState = {
   key: string
@@ -88,6 +91,8 @@ type Events = {
   dropHover: boolean
   browser: BrowserState
   quickOpen: null
+  /** ⇧⌘P: the palette, listing the menu's commands. */
+  commandPalette: null
   /** ⌘E: read ↔ edit a Markdown file, rendered ↔ source for HTML and SVG. */
   toggleView: null
   zoom: number
@@ -155,6 +160,14 @@ async function standIn(name: string): Promise<unknown> {
         doop: null,
         doopBox: false,
       } satisfies State
+    case 'commands':
+      return [
+        { id: '1.1', title: 'Go to File', menu: 'File', key: '⌘P' },
+        { id: '3.2', title: 'Read / Edit', menu: 'View', key: '⌘E' },
+        { id: '3.3', title: 'Focus', menu: 'View', key: '⇧⌘↩' },
+        { id: '3.4', title: 'Switch Light and Dark', menu: 'View', key: '⌥⌘L' },
+        { id: '0.1', title: 'Make Default for Markdown', menu: 'Trike', key: '' },
+      ] satisfies MenuCommand[]
     case 'readFile':
       return { kind: 'text', size: 0, text: "import { useState } from 'react'\n\n// A sample shown in a plain browser.\nexport function Counter() {\n  const [n, setN] = useState(0)\n  return <button onClick={() => setN(n + 1)}>{n}</button>\n}\n" } satisfies FileContent
     default:

@@ -34,6 +34,7 @@ import { FolderSearch } from './search/FolderSearch'
 import type { FindQuery } from './find/FindBar'
 import { useShortcuts } from './useShortcuts'
 import { FocusControls } from './FocusControls'
+import { Tooltips } from './Tooltips'
 import { useStored } from './useStored'
 import { applyTheme } from './theme'
 import styles from './App.module.css'
@@ -51,8 +52,9 @@ export function App() {
     doop: null,
     doopBox: false,
   })
-  // ⌘P's palette is open.
-  const [paletteOpen, setPaletteOpen] = useState(false)
+  // ⌘P's palette is open, or ⇧⌘P's, which starts on the menu's commands.
+  const [palette, setPalette] = useState<'files' | 'commands' | null>(null)
+  const paletteOpen = palette !== null
   // Files are being dragged over the window.
   const [dropHover, setDropHover] = useState(false)
   const sidebar = useSidebar()
@@ -60,6 +62,8 @@ export function App() {
   const [focus, setFocus] = useState(false)
   // Whether focus mode put the window in full screen, so leaving it takes the window back.
   const focusFullScreen = useRef(false)
+  // Focus mode can put a Markdown file's contents away, for a page with nothing beside it.
+  const [focusContents, setFocusContents] = useState(true)
   // Markdown shows rendered or as its source.
   const [view, setView] = useState<View>('preview')
   // Each open folder keeps its own tree (its tabs, open folders, the file shown) and mode while
@@ -75,7 +79,8 @@ export function App() {
   const [findAt, setFindAt] = useState<{ path: string; query: FindQuery; index: number } | null>(null)
 
   useEffect(() => on('dropHover', setDropHover), [])
-  useEffect(() => on('quickOpen', () => setPaletteOpen(true)), [])
+  useEffect(() => on('quickOpen', () => setPalette('files')), [])
+  useEffect(() => on('commandPalette', () => setPalette('commands')), [])
   useEffect(() => on('toggleView', () => toggleView.current()), [])
   useEffect(() => on('focus', () => setFocus((f) => !f)), [])
   useEffect(() => on('findInFolder', () => setSearching((n) => n + 1)), [])
@@ -178,6 +183,7 @@ export function App() {
   const wasFocus = useRef(false)
   useEffect(() => {
     document.documentElement.toggleAttribute('data-focus', focus)
+    document.documentElement.toggleAttribute('data-no-contents', focus && !focusContents)
     if (focus === wasFocus.current) return
     wasFocus.current = focus
     if (focus) {
@@ -191,7 +197,7 @@ export function App() {
         call('setFullScreen', false)
       }
     }
-  }, [focus])
+  }, [focus, focusContents])
   // Esc leaves it, unless it's for a field or the editor; so does leaving full screen.
   useEffect(() => {
     if (!focus) return
@@ -253,8 +259,16 @@ export function App() {
             onDoubleClick={sidebar.resetWidth}
           />
         )}
-        {/* The traffic lights sit at the left of this row. */}
-        <div className={styles.titlebar} data-drag />
+        {/* The traffic lights sit at the left of this row; ⇧⌘P's palette and ⌘O at its right, as
+            Rex has its buttons. */}
+        <div className={styles.titlebar} data-drag>
+          <button className={styles.titleButton} title="Commands (⇧⌘P)" onClick={() => setPalette('commands')}>
+            <SFSymbol name="command" size={14} />
+          </button>
+          <button className={styles.titleButton} title="Open… (⌘O)" onClick={() => call('openPanel')}>
+            <SFSymbol name="plus" size={14} />
+          </button>
+        </div>
         <Sidebar
           items={items}
           selected={selected}
@@ -485,20 +499,32 @@ export function App() {
         ) : (
           <Empty recents={state.recents} home={state.home} />
         )}
-        {focus && <FocusControls light={state.theme?.appearance === 'light'} />}
-        {paletteOpen && root && tree && (
+        {focus && (
+          <FocusControls
+            light={state.theme?.appearance === 'light'}
+            contents={mode === 'files' && file && isMarkdown(file) && view === 'preview' ? focusContents : null}
+            onContents={() => setFocusContents((c) => !c)}
+          />
+        )}
+        {palette && (palette === 'commands' || tree) && (
           <QuickOpen
             root={root}
-            recent={tree.recent}
+            recent={tree?.recent ?? []}
+            commands={palette === 'commands'}
             onOpen={(path) => {
-              setPaletteOpen(false)
+              setPalette(null)
               setMode('files')
               openFile(path)
             }}
-            onClose={() => setPaletteOpen(false)}
+            onRun={(id) => {
+              setPalette(null)
+              call('runCommand', id)
+            }}
+            onClose={() => setPalette(null)}
           />
         )}
       </main>
+      <Tooltips />
     </div>
   )
 }

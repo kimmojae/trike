@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { call, on, type FileContent } from './bridge'
 import { FindBar, type FindQuery, type FindResult } from './find/FindBar'
 import { useDomFind } from './find/domFind'
@@ -12,6 +12,7 @@ import { QuickLook, isQuickLook } from './QuickLook'
 import { AudioView, isAudio } from './AudioView'
 import { formatSize } from './files'
 import { Notice } from './Notice'
+import { useStored } from './useStored'
 import { FileQuestion, FileText, FileX, Folder } from 'lucide-react'
 import styles from './FilePane.module.css'
 
@@ -56,6 +57,7 @@ export function FilePane({ path, root, view, covered, findAt, onOpenFile }: {
     draftTimer.current = setTimeout(() => setDraft(text), 150)
   }
   const editorControl = useRef<EditorControl | null>(null)
+  const split = useSplit()
 
   // ⌘F finds in the text shown, asks the native web view of a rendered HTML file, or searches
   // the editor's text (which lays out only the lines in view, so the DOM can't be searched).
@@ -118,7 +120,7 @@ export function FilePane({ path, root, view, covered, findAt, onOpenFile }: {
             <QuickLook path={path} covered={covered} />
           ) : editing && content.kind === 'text' ? (
             <Suspense>
-              <div className={styles.split}>
+              <div className={styles.split} ref={split.box} style={{ '--ratio': split.ratio } as CSSProperties}>
                 <div className={styles.pane}>
                   <MarkdownEditor
                     path={path}
@@ -131,6 +133,12 @@ export function FilePane({ path, root, view, covered, findAt, onOpenFile }: {
                     findStep={editorStep}
                   />
                 </div>
+                <div
+                  className={styles.divider}
+                  title="Drag to resize; double-click for half and half"
+                  onPointerDown={split.startResize}
+                  onDoubleClick={split.reset}
+                />
                 <div className={styles.pane}>
                   <MarkdownView
                     path={path}
@@ -149,6 +157,39 @@ export function FilePane({ path, root, view, covered, findAt, onOpenFile }: {
       </div>
     </>
   )
+}
+
+const SPLIT_MIN = 0.2
+
+/** How much of the card the editor takes beside its page: its divider dragged, as the sidebar's
+    edge is; double-clicked, half and half. Carries over to the next launch. */
+function useSplit() {
+  const box = useRef<HTMLDivElement>(null)
+  const [ratio, setRatio] = useStored('splitRatio', 0.5, {
+    parse: (saved) => {
+      const ratio = Number(saved)
+      return ratio >= SPLIT_MIN && ratio <= 1 - SPLIT_MIN ? ratio : undefined
+    },
+  })
+  const startResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const handle = event.currentTarget
+    const rect = box.current?.getBoundingClientRect()
+    if (!rect) return
+    handle.setPointerCapture(event.pointerId)
+    document.documentElement.classList.add(styles.resizing)
+    const move = (e: PointerEvent) =>
+      setRatio(Math.min(1 - SPLIT_MIN, Math.max(SPLIT_MIN, (e.clientX - rect.left) / rect.width)))
+    const end = () => {
+      document.documentElement.classList.remove(styles.resizing)
+      handle.removeEventListener('pointermove', move)
+      handle.removeEventListener('pointerup', end)
+      handle.removeEventListener('pointercancel', end)
+    }
+    handle.addEventListener('pointermove', move)
+    handle.addEventListener('pointerup', end)
+    handle.addEventListener('pointercancel', end)
+  }
+  return { box, ratio, startResize, reset: () => setRatio(0.5) }
 }
 
 function Contents({ path, content, view, onOpenFile }: {

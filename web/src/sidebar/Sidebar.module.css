@@ -1,41 +1,4 @@
 /* OpenItems and RepoChip in the Doop design. */
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 14px 4px 18px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: rgb(var(--super-text-tertiary));
-}
-
-.add {
-  width: 20px;
-  height: 20px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 5px;
-  background: none;
-  color: rgb(var(--super-text-secondary));
-}
-
-.add:hover {
-  background: var(--super-hover);
-  color: rgb(var(--super-text));
-}
-
-.add svg {
-  width: 13px;
-  height: 13px;
-}
-
-.none {
-  font-weight: 400;
-}
-
 .items {
   display: flex;
   flex-direction: column;

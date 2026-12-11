@@ -124,3 +124,12 @@
   margin-right: 4px;
   font: inherit;
 }
+
+/* A command's shortcut, as the menu shows it. */
+.key {
+  flex: none;
+  margin-left: auto;
+  font: inherit;
+  font-size: 12px;
+  color: rgb(var(--super-text-secondary));
+}

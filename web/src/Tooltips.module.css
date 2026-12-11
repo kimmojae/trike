@@ -1,0 +1,31 @@
+/* As Rex's: a raised chip, the shortcut in a key cap. */
+.tip {
+  position: fixed;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 5px 3px 8px;
+  border: 1px solid rgb(var(--super-border));
+  border-radius: 6px;
+  background: rgb(var(--super-raised));
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.25);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  color: rgb(var(--super-text-secondary));
+  pointer-events: none;
+}
+
+.tip:not(:has(kbd)) {
+  padding-right: 8px;
+}
+
+.tip kbd {
+  padding: 0 4px;
+  border: 1px solid rgb(var(--super-border-strong));
+  border-radius: 4px;
+  font: inherit;
+  font-size: 10px;
+  line-height: 14px;
+}

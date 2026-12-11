@@ -25,7 +25,7 @@
 - **Everything else**: images, audio with its own player, and PDF, Office files and video through Quick Look
 - **Changes**: every changed file's diff against HEAD, side by side or inline
 - **Browser**: the dev servers running in the folder, found with `lsof`
-- **Find**: ⌘P for files, ⌘F in a file, ⌘⇧F across the folder
+- **Find**: ⌘P for files, ⇧⌘P for commands, ⌘F in a file, ⌘⇧F across the folder
 - **Live**: everything updates as files change on disk
 - **Rex's look**: Rex's 42 themes and its terminal font, light and dark
 
@@ -37,6 +37,7 @@ Trike only views. It opens any file or folder, and hands editing to your code ed
 | --- | --- |
 | ⌘O | Open a file or folder |
 | ⌘P | Go to file |
+| ⇧⌘P | Commands: every menu command, with its shortcut |
 | ⌘F / ⌘G | Find in file, next match |
 | ⌘⇧F | Find in folder |
 | ⌘E | Read or edit a Markdown file |

@@ -3,7 +3,7 @@ import { call, type Item } from '../bridge'
 import { iconFor } from './icons'
 import { Tree } from './Tree'
 import styles from './Sidebar.module.css'
-import { GitBranch, Plus, X } from 'lucide-react'
+import { GitBranch, X } from 'lucide-react'
 
 export const nameOf = (path: string) => path.split('/').filter(Boolean).pop() ?? path
 
@@ -34,16 +34,6 @@ export function Sidebar({ items, selected, tree, panel, onToggle, onOpen, onPin 
 }) {
   return (
     <>
-      <div className={styles.header}>
-        <span>Open</span>
-        {items.length ? (
-          <button className={styles.add} title="Open… (⌘O)" onClick={() => call('openPanel')}>
-            <Plus size={13} />
-          </button>
-        ) : (
-          <span className={styles.none}>None</span>
-        )}
-      </div>
       <div className={styles.items}>
         {items.map((item, i) => (
           <button

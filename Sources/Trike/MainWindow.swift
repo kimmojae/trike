@@ -330,6 +330,12 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
                   let checked = a["checked"] as? Bool else { return (nil, "setTask needs a path, a line and checked") }
             if let problem = TaskList.set(path: path, line: line, checked: checked) { return (nil, problem) }
             return (true, nil)
+        case "commands":
+            return (Commands.list(), nil)
+        case "runCommand":
+            guard let id = args as? String else { return (nil, "runCommand needs an id") }
+            Commands.run(id)
+            return (nil, nil)
         case "openDoopBox":
             DoopBox.open()
             return (nil, nil)
