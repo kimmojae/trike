@@ -94,8 +94,12 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin }: {
     overscan: 12,
   })
 
+  // The keys' cursor shows once they are used, not after a click, as :focus-visible does.
+  const [keyed, setKeyed] = useState(false)
+
   const onKeyDown = (event: React.KeyboardEvent) => {
     if (event.metaKey || event.altKey || event.ctrlKey) return
+    setKeyed(true)
     const at = rows.findIndex((r) => r.entry.path === cursor)
     const row = rows[at]
     const go = (index: number) => {
@@ -131,7 +135,13 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin }: {
   }
 
   return (
-    <div className={styles.scroller} ref={scroller} tabIndex={0} onKeyDown={onKeyDown}>
+    <div
+      className={keyed ? `${styles.scroller} ${styles.keyed}` : styles.scroller}
+      ref={scroller}
+      tabIndex={0}
+      onKeyDown={onKeyDown}
+      onPointerDown={() => setKeyed(false)}
+    >
       <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
         {virtualizer.getVirtualItems().map((item) => {
           const { entry, depth, git } = rows[item.index]

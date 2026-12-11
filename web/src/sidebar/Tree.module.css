@@ -30,8 +30,8 @@
   background: var(--super-accent-dim);
 }
 
-/* The keys' cursor, shown while the tree has the focus. */
-.scroller:focus .row.cursor {
+/* The keys' cursor, shown while the tree has the focus and the keys are moving it. */
+.scroller.keyed:focus .row.cursor {
   box-shadow: inset 0 0 0 1px var(--super-accent);
 }
 
