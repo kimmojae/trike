@@ -61,7 +61,7 @@ Trike isn't released yet. Build it from source with Xcode's command-line tools a
 git clone git@github.com:kimmojae/trike.git
 cd trike
 (cd web && npm install)
-scripts/bundle.sh          # builds build/Trike.app
+scripts/bundle.sh          # builds Trike and installs it in ~/Applications
 bin/trike ~/some/project   # opens a folder, or the current one with no path
 ```
 
@@ -72,7 +72,7 @@ To open a Rex pane's folder with a key, add an action to `~/.config/rex/init.lua
 Trike is a thin Swift shell (`Sources/Trike`) around one web view. The whole interface is React, Vite and TypeScript (`web/`).
 
 - `scripts/dev.sh [path]`: runs Trike against the Vite dev server, so changes under `web/` show at once
-- `scripts/bundle.sh [release]`: builds the web page and the app
+- `scripts/bundle.sh [release]`: builds the web page and the app, and installs it in `~/Applications`
 - `scripts/make-icon.sh`: makes the app icon from the logo in `App/Logo`
 - Right-click › Inspect Element opens the Web Inspector
 

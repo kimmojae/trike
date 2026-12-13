@@ -1,5 +1,6 @@
 #!/bin/sh
-# Builds build/Trike.app: the web page, the Swift binary, Info.plist, an ad-hoc signature.
+# Builds build/Trike.app (the web page, the Swift binary, Info.plist, an ad-hoc signature) and
+# installs it in ~/Applications, where Spotlight and Launchpad find it.
 #   scripts/bundle.sh            debug build
 #   scripts/bundle.sh release    release build
 #   SKIP_WEB=1 scripts/bundle.sh  reuse the last web build
@@ -31,6 +32,13 @@ mkdir -p "$app/Contents/Resources/bin"
 cp bin/trike "$app/Contents/Resources/bin/trike"
 codesign --force --sign - "$app"
 
-# So `open -b dev.kimmojae.trike` (bin/trike) finds this copy.
-/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"
-echo "$app"
+# One copy is the app: the one in ~/Applications, which `open -b dev.kimmojae.trike` (bin/trike,
+# Rex's shortcut) and Spotlight find. The build is only what it's copied from.
+installed="$HOME/Applications/Trike.app"
+lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+mkdir -p "$HOME/Applications"
+rm -rf "$installed"
+ditto "$app" "$installed"
+"$lsregister" -u "$app" 2>/dev/null || true
+"$lsregister" -f "$installed"
+echo "$installed"
