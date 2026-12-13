@@ -32,6 +32,7 @@ import { useDesign } from './browser/useDesign'
 import { DoopOff } from './browser/DoopOff'
 import { FolderSearch } from './search/FolderSearch'
 import type { FindQuery } from './find/FindBar'
+import { dropFolderAt } from './dropTarget'
 import { useShortcuts } from './useShortcuts'
 import { FocusControls } from './FocusControls'
 import { Tooltips } from './Tooltips'
@@ -78,7 +79,10 @@ export function App() {
   // A line picked in its results: the file opens with ⌘F's bar at that match.
   const [findAt, setFindAt] = useState<{ path: string; query: FindQuery; index: number } | null>(null)
 
-  useEffect(() => on('dropHover', setDropHover), [])
+  // Files from another app: over the tree they go in its folder (Tree), elsewhere they open as
+  // items, the card showing it will take them.
+  useEffect(() => on('dropOver', (p) => setDropHover(!!p && !dropFolderAt(p.x, p.y))), [])
+  useEffect(() => on('dropFiles', ({ paths, x, y }) => !dropFolderAt(x, y) && call('openPaths', paths)), [])
   useEffect(() => on('quickOpen', () => setPalette('files')), [])
   useEffect(() => on('commandPalette', () => setPalette('commands')), [])
   useEffect(() => on('toggleView', () => toggleView.current()), [])

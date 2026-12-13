@@ -94,7 +94,10 @@ type Events = {
   theme: Theme | null
   toggleSidebar: null
   closeTab: null
-  dropHover: boolean
+  /** Where files from another app are dragged over the page; null once they leave or drop. */
+  dropOver: { x: number; y: number } | null
+  /** Files from another app dropped on the page, and where. */
+  dropFiles: { paths: string[]; x: number; y: number }
   browser: BrowserState
   quickOpen: null
   /** ⇧⌘P: the palette, listing the menu's commands. */

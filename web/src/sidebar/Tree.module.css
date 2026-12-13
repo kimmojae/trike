@@ -35,6 +35,17 @@
   box-shadow: inset 0 0 0 1px var(--super-accent);
 }
 
+/* The folder a drag would put things in: its row, or the whole tree for the folder shown. */
+.row.dropInto {
+  background: var(--super-accent-dim);
+  box-shadow: inset 0 0 0 1px var(--super-accent);
+}
+
+.scroller.dropRoot {
+  box-shadow: inset 0 0 0 1px var(--super-accent);
+  border-radius: 6px;
+}
+
 /* A new or renamed row's name, typed in place. */
 .field {
   flex: 1;

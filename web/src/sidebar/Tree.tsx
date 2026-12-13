@@ -3,6 +3,7 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import { call, on, type Entry, type GitStatus } from '../bridge'
 import { iconFor } from './icons'
 import { coalesce } from '../coalesce'
+import { dropFolderAt } from '../dropTarget'
 import styles from './Tree.module.css'
 import { ChevronRight } from 'lucide-react'
 
@@ -15,12 +16,15 @@ const ROW = 24
 // The row of a new file or folder while its name is typed.
 const NEW = '\0new'
 const parentOf = (path: string) => path.slice(0, path.lastIndexOf('/'))
+// What a row dragged within the tree carries.
+const ROW_TYPE = 'application/x-trike-path'
 const nameOfPath = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 
 /** The file tree of the folder at `root`. Folders are read when they are first opened. With
     the tree focused, the keys move a cursor through it as in Finder's list: ↑↓ move, → opens a
     folder, ← closes it or goes up, ↵ opens a file in its own tab, space in the preview tab, ⌘⌫
-    puts it in the Trash. Its right-click menu and ⌘N make, rename, copy and trash files there. */
+    puts it in the Trash. Its right-click menu and ⌘N make, rename, copy and trash files there; a
+    row dragged onto a folder moves there, and files dropped from Finder are copied there. */
 export function Tree({ root, expanded, selected, onToggle, onOpen, onPin, onCreated, onMoved, onRemoved }: {
   root: string
   expanded: Set<string>
@@ -176,6 +180,40 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin, onCrea
       .then((lists) => setChildren(new Map(lists)))
   }
 
+  // The folder a drag would put things in, shown on its row (or round the tree for the top).
+  const [dropTarget, setDropTarget] = useState<string | null>(null)
+  const dragged = useRef<string | null>(null)
+  const inTree = (folder: string | null) => (folder === root || !!folder?.startsWith(root + '/') ? folder : null)
+
+  /** `paths` moved (a row dragged here) or copied (files from Finder) into `folder`. */
+  const transfer = (paths: string[], folder: string, copy: boolean) => {
+    setDropTarget(null)
+    call<string[]>(copy ? 'copyEntries' : 'moveEntries', { paths, folder })
+      .then((moved) => {
+        relist(folder)
+        if (!copy) new Set(paths.map(parentOf)).forEach(relist)
+        if (folder !== root && !expanded.has(folder)) onToggle(folder)
+        if (moved.length) setCursor(moved[moved.length - 1])
+        if (!copy) paths.forEach((from, i) => moved[i] && onMoved(from, moved[i]))
+      })
+      .catch(fail)
+  }
+
+  // Files from Finder dragged over the tree, then dropped (App opens those dropped elsewhere).
+  const drop = useRef(transfer)
+  drop.current = transfer
+  useEffect(() => {
+    const offOver = on('dropOver', (p) => setDropTarget(p ? inTree(dropFolderAt(p.x, p.y)) : null))
+    const offDrop = on('dropFiles', ({ paths, x, y }) => {
+      const folder = inTree(dropFolderAt(x, y))
+      if (folder) drop.current(paths, folder, true)
+    })
+    return () => {
+      offOver()
+      offDrop()
+    }
+  }, [root])
+
   const isDir = (path: string) => path === root || !!rows.find((r) => r.entry.path === path)?.entry.dir
 
   // From the right-click menu (a path) or File › New (none: beside the cursor).
@@ -258,11 +296,30 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin, onCrea
 
   return (
     <div
-      className={keyed ? `${styles.scroller} ${styles.keyed}` : styles.scroller}
+      className={[styles.scroller, keyed && styles.keyed, dropTarget === root && styles.dropRoot].filter(Boolean).join(' ')}
       ref={scroller}
       tabIndex={0}
       onKeyDown={onKeyDown}
       onPointerDown={() => setKeyed(false)}
+      data-drop-folder={root}
+      // A row dragged within the tree: the folder under the pointer takes it.
+      onDragOver={(event) => {
+        const from = dragged.current
+        if (!from || !event.dataTransfer.types.includes(ROW_TYPE)) return
+        const folder = (event.target as Element).closest('[data-drop-folder]')?.getAttribute('data-drop-folder') ?? root
+        const fits = folder !== parentOf(from) && folder !== from && !folder.startsWith(from + '/')
+        setDropTarget(fits ? folder : null)
+        if (!fits) return
+        event.preventDefault()
+        event.dataTransfer.dropEffect = 'move'
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropTarget(null)
+      }}
+      onDrop={(event) => {
+        event.preventDefault()
+        if (dragged.current && dropTarget) transfer([dragged.current], dropTarget, false)
+      }}
       // Below the rows: the folder's own menu, to make something at its top.
       onContextMenu={(event) => {
         if (event.defaultPrevented) return
@@ -278,11 +335,27 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin, onCrea
           return (
             <div
               key={entry.path}
-              className={[styles.row, entry.path === selected && styles.selected, entry.path === cursor && styles.cursor]
+              className={[
+                styles.row,
+                entry.path === selected && styles.selected,
+                entry.path === cursor && styles.cursor,
+                entry.path === dropTarget && styles.dropInto,
+              ]
                 .filter(Boolean)
                 .join(' ')}
               data-git={git ?? undefined}
               data-dir={entry.dir || undefined}
+              data-drop-folder={entry.path === NEW ? undefined : entry.dir ? entry.path : parentOf(entry.path)}
+              draggable={!naming}
+              onDragStart={(event) => {
+                dragged.current = entry.path
+                event.dataTransfer.setData(ROW_TYPE, entry.path)
+                event.dataTransfer.effectAllowed = 'move'
+              }}
+              onDragEnd={() => {
+                dragged.current = null
+                setDropTarget(null)
+              }}
               style={{ transform: `translateY(${item.start}px)` }}
               title={entry.path}
               onClick={() => {

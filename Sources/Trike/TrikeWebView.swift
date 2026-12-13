@@ -33,10 +33,12 @@ final class TrikeWebView: WKWebView {
 
     // MARK: Files dropped on the window
 
-    /// Files and folders dropped anywhere on the window open as items.
-    var onDropFiles: (([URL]) -> Void)?
-    /// True while files are dragged over the window, so the page can show it takes them.
-    var onDropHover: ((Bool) -> Void)?
+    /// Files and folders dropped on the window, with where in the page: the page puts them in
+    /// the tree's folder there, or opens them as items.
+    var onDropFiles: (([URL], CGPoint) -> Void)?
+    /// Where files are dragged over the page, or nil once they leave or drop, so the page can
+    /// show what will take them.
+    var onDropOver: ((CGPoint?) -> Void)?
 
     private func fileURLs(_ info: NSDraggingInfo) -> [URL] {
         info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
@@ -45,24 +47,26 @@ final class TrikeWebView: WKWebView {
 
     override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
         guard !fileURLs(sender).isEmpty else { return super.draggingEntered(sender) }
-        onDropHover?(true)
+        onDropOver?(pagePoint(fromWindow: sender.draggingLocation))
         return .copy
     }
 
     override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
-        fileURLs(sender).isEmpty ? super.draggingUpdated(sender) : .copy
+        guard !fileURLs(sender).isEmpty else { return super.draggingUpdated(sender) }
+        onDropOver?(pagePoint(fromWindow: sender.draggingLocation))
+        return .copy
     }
 
     override func draggingExited(_ sender: (any NSDraggingInfo)?) {
-        onDropHover?(false)
+        onDropOver?(nil)
         super.draggingExited(sender)
     }
 
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
         let urls = fileURLs(sender)
         guard !urls.isEmpty else { return super.performDragOperation(sender) }
-        onDropHover?(false)
-        onDropFiles?(urls)
+        onDropOver?(nil)
+        onDropFiles?(urls, pagePoint(fromWindow: sender.draggingLocation))
         return true
     }
 

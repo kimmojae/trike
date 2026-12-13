@@ -43,6 +43,35 @@ enum FileOps {
         }
     }
 
+    struct Problem: Error {
+        let message: String
+    }
+
+    /// `paths` moved (or copied) into `folder`, each keeping its name; the new paths. Stops at the
+    /// first that can't go: one already there by that name, or a folder put inside itself.
+    static func transfer(_ paths: [String], into folder: String, copy: Bool) -> Swift.Result<[String], Problem> {
+        let target = URL(filePath: folder)
+        var done: [String] = []
+        for path in paths {
+            let from = URL(filePath: path)
+            let to = target.appending(path: from.lastPathComponent)
+            if to.path == from.path { continue }
+            if folder == path || folder.hasPrefix(path + "/") {
+                return .failure(Problem(message: "“\(from.lastPathComponent)” can’t go inside itself."))
+            }
+            if FileManager.default.fileExists(atPath: to.path) {
+                return .failure(Problem(message: "“\(from.lastPathComponent)” already exists in “\(target.lastPathComponent)”."))
+            }
+            do {
+                if copy { try FileManager.default.copyItem(at: from, to: to) } else { try FileManager.default.moveItem(at: from, to: to) }
+                done.append(to.path)
+            } catch {
+                return .failure(Problem(message: error.localizedDescription))
+            }
+        }
+        return .success(done)
+    }
+
     /// A copy of `path` beside it, named as Finder names one: “name copy.ext”, “name copy 2.ext”.
     static func duplicate(_ path: String) -> Result {
         let url = URL(filePath: path)

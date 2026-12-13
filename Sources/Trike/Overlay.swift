@@ -9,6 +9,13 @@ extension NSView {
     /// How many points one of the page's pixels takes.
     var pageScale: CGFloat { (self as? WKWebView)?.pageZoom ?? 1 }
 
+    /// A point in this view's window as a point in the page.
+    func pagePoint(fromWindow point: CGPoint) -> CGPoint {
+        let p = convert(point, from: nil)
+        let s = pageScale
+        return CGPoint(x: p.x / s, y: (isFlipped ? p.y : bounds.height - p.y) / s)
+    }
+
     /// `rect` in page coordinates as a frame in this view, which may count from the bottom.
     func frame(fromPage page: CGRect) -> CGRect {
         let s = pageScale

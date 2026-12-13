@@ -30,7 +30,8 @@
 - **Rex's look**: Rex's 42 themes and its terminal font, light and dark
 
 Trike views code and hands editing to your code editor; Markdown it edits itself. Its tree makes,
-renames, duplicates and trashes files and folders, as Finder does. A repo's branch label switches its branch, or
+renames, duplicates and trashes files and folders, as Finder does; drag a row onto a folder to move it,
+or drop files from Finder to copy them in. A repo's branch label switches its branch, or
 opens another of its worktrees.
 
 ## Shortcuts

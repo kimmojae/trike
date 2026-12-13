@@ -55,11 +55,13 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "trike")
         webView.navigationDelegate = self
         window.delegate = self
-        webView.onDropFiles = { [weak self] urls in
-            urls.forEach { self?.state.open($0) }
+        webView.onDropFiles = { [weak self] urls, point in
+            self?.send("dropFiles", ["paths": urls.map(\.path), "x": point.x, "y": point.y])
             NSApp.activate()
         }
-        webView.onDropHover = { [weak self] hover in self?.send("dropHover", hover) }
+        webView.onDropOver = { [weak self] point in
+            self?.send("dropOver", point.map { ["x": $0.x, "y": $0.y] })
+        }
         browsers.onState = { [weak self] state in self?.send("browser", state) }
         state.onReveal = { [weak self] root, path, isFolder in
             self?.send("reveal", ["root": root, "path": path, "folder": isFolder])
@@ -351,6 +353,18 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
             guard let a = args as? [String: Any], let path = a["path"] as? String, let name = a["name"] as? String
             else { return (nil, "renameEntry needs a path and a name") }
             return FileOps.json(FileOps.rename(path, to: name))
+        case "moveEntries", "copyEntries":
+            // Rows dragged in the tree (moved), or files from Finder dropped on it (copied).
+            guard let a = args as? [String: Any], let paths = a["paths"] as? [String], let folder = a["folder"] as? String
+            else { return (nil, "\(name) needs paths and a folder") }
+            switch FileOps.transfer(paths, into: folder, copy: name == "copyEntries") {
+            case .success(let moved): return (moved, nil)
+            case .failure(let problem): return (nil, problem.message)
+            }
+        case "openPaths":
+            // Files dropped on the window away from the tree: they open as items.
+            for path in args as? [String] ?? [] { state.open(URL(filePath: path)) }
+            return (nil, nil)
         case "duplicateEntry":
             guard let path = args as? String else { return (nil, "duplicateEntry needs a path") }
             return FileOps.json(FileOps.duplicate(path))
