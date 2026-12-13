@@ -254,7 +254,8 @@
   outline: 0;
   border-radius: 6px;
   background: var(--super-selected);
-  font: 12px var(--code-font, ui-monospace), ui-monospace, monospace;
+  font: inherit;
+  font-size: 12px;
   color: rgb(var(--super-text));
   caret-color: var(--super-accent);
   user-select: text;

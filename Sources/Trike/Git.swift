@@ -139,6 +139,60 @@ enum Git {
         return output(["show", "HEAD:" + String(path.dropFirst(top.count + 1))], in: dir)
     }
 
+    /// What the branch menu lists for the repo at `dir`: the branch checked out, the local
+    /// branches that could be checked out here (the latest first), and the repo's other worktrees
+    /// with the branch each has, which open their own folder instead.
+    struct Branches: Sendable {
+        var current: String?
+        var local: [String]
+        var worktrees: [(path: String, branch: String?)]
+
+        var json: [String: Any] {
+            ["current": current ?? NSNull(), "local": local,
+             "worktrees": worktrees.map { ["path": $0.path, "branch": $0.branch as Any? ?? NSNull()] as [String: Any] }]
+        }
+    }
+
+    static func branches(at dir: URL) -> Branches? {
+        guard let top = run(["rev-parse", "--show-toplevel"], in: dir) else { return nil }
+        let here = URL(filePath: top).resolvingSymlinksInPath().path
+        var worktrees: [(path: String, branch: String?)] = []
+        var elsewhere = Set<String>()
+        // Blocks of "worktree <path>", "HEAD <sha>", then "branch refs/heads/<name>" or "detached".
+        for block in (run(["worktree", "list", "--porcelain"], in: dir) ?? "").components(separatedBy: "\n\n") {
+            var path: String?
+            var branch: String?
+            for line in block.split(separator: "\n") {
+                if line.hasPrefix("worktree ") { path = String(line.dropFirst(9)) }
+                if line.hasPrefix("branch refs/heads/") { branch = String(line.dropFirst(18)) }
+            }
+            guard let path, URL(filePath: path).resolvingSymlinksInPath().path != here,
+                  FileManager.default.fileExists(atPath: path) else { continue }
+            if let branch { elsewhere.insert(branch) }
+            worktrees.append((path, branch))
+        }
+        let local = (run(["for-each-ref", "--sort=-committerdate", "--format=%(refname:short)", "refs/heads"], in: dir) ?? "")
+            .split(separator: "\n").map(String.init).filter { !elsewhere.contains($0) }
+        return Branches(current: branch(at: dir), local: local, worktrees: worktrees)
+    }
+
+    /// Checks out `branch` in `dir` as `git switch` does; nil when it did, else what git said
+    /// (changes that would be overwritten, say).
+    static func switchBranch(at dir: URL, to branch: String) -> String? {
+        let process = Process()
+        process.executableURL = URL(filePath: "/usr/bin/git")
+        process.arguments = ["-C", dir.path, "switch", "--no-guess", branch]
+        let errors = Pipe()
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = errors
+        guard (try? process.run()) != nil else { return "git could not run." }
+        let data = errors.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard process.terminationStatus != 0 else { return nil }
+        let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? "git switch failed." : text
+    }
+
     private static func run(_ args: [String], in dir: URL, trim: Bool = true, success: Set<Int32> = [0]) -> String? {
         guard let data = output(args, in: dir, success: success), let text = String(data: data, encoding: .utf8) else { return nil }
         let result = trim ? text.trimmingCharacters(in: .whitespacesAndNewlines) : text
@@ -148,7 +202,9 @@ enum Git {
     private static func output(_ args: [String], in dir: URL, success: Set<Int32> = [0]) -> Data? {
         let process = Process()
         process.executableURL = URL(filePath: "/usr/bin/git")
-        process.arguments = ["-C", dir.path] + args
+        // Trike only reads here, so git mustn't take the index lock to refresh it: a slow status
+        // in a large repo would otherwise stop a checkout, or the user's own git, meanwhile.
+        process.arguments = ["--no-optional-locks", "-C", dir.path] + args
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice

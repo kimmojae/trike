@@ -29,13 +29,17 @@
 - **Live**: everything updates as files change on disk
 - **Rex's look**: Rex's 42 themes and its terminal font, light and dark
 
-Trike only views. It opens any file or folder, and hands editing to your code editor.
+Trike views code and hands editing to your code editor; Markdown it edits itself. Its tree makes,
+renames, duplicates and trashes files and folders, as Finder does. A repo's branch label switches its branch, or
+opens another of its worktrees.
 
 ## Shortcuts
 
 | Key | Action |
 | --- | --- |
 | ⌘O | Open a file or folder |
+| ⌘N / ⇧⌘N | New file, new folder in the tree |
+| ⌘⌫ | Move the tree's file to the Trash |
 | ⌘P | Go to file |
 | ⇧⌘P | Commands: every menu command, with its shortcut |
 | ⌘F / ⌘G | Find in file, next match |

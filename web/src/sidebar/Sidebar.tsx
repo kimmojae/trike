@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { call, type Item } from '../bridge'
 import { iconFor } from './icons'
-import { Tree } from './Tree'
+import { Tree, treeEdit } from './Tree'
+import { BranchMenu } from './BranchMenu'
 import styles from './Sidebar.module.css'
-import { GitBranch, X } from 'lucide-react'
+import { ChevronsDownUp, FilePlus, FolderPlus, GitBranch, RotateCw } from 'lucide-react'
 
 export const nameOf = (path: string) => path.split('/').filter(Boolean).pop() ?? path
 
@@ -22,20 +23,28 @@ export type TreeState = {
 export const tilde = (path: string, home: string) => (path.startsWith(home + '/') ? '~' + path.slice(home.length) : path)
 
 /** Everything open in the window, Rex-session style, then the picked folder's tree. */
-export function Sidebar({ items, selected, tree, panel, onToggle, onOpen, onPin }: {
+export function Sidebar({ items, selected, home, tree, panel, onToggle, onCollapse, onOpen, onPin, onCreated, onMoved, onRemoved }: {
   items: Item[]
+  home: string
   selected: Item | null
   tree: TreeState | null
   /** Shown in place of the tree: the changed files in changes mode, or ⌘⇧F's search. */
   panel: ReactNode
   onToggle: (path: string) => void
+  /** Every folder of the tree closed. */
+  onCollapse: () => void
   onOpen: (path: string) => void
   onPin: (path: string) => void
+  onCreated: (path: string, directory: boolean) => void
+  onMoved: (from: string, to: string) => void
+  onRemoved: (path: string) => void
 }) {
+  // The branch menu open under an item's branch label.
+  const [menu, setMenu] = useState<{ path: string; anchor: DOMRect } | null>(null)
   return (
     <>
       <div className={styles.items}>
-        {items.map((item, i) => (
+        {items.map((item) => (
           <button
             key={item.path}
             className={item === selected ? `${styles.item} ${styles.on}` : styles.item}
@@ -50,34 +59,58 @@ export function Sidebar({ items, selected, tree, panel, onToggle, onOpen, onPin 
               <img src={iconFor(item.kind === 'folder' ? '' : nameOf(item.path), item.kind === 'folder')} alt="" />
             </span>
             <span className={styles.itemName}>{nameOf(item.path)}</span>
-            {/* The ⌘ key to pick it; hovered, as in Rex, a × to close it in its place. */}
-            {i < 9 && <span className={styles.key}>⌘{i + 1}</span>}
-            <span
-              className={styles.close}
-              role="button"
-              title="Close"
-              onClick={(event) => {
-                event.stopPropagation()
-                call('closeItem', item.path)
-              }}
-            >
-              <X size={12} />
-            </span>
+            {/* A repo's branch (it follows checkouts made anywhere). The picked item's opens its
+                branch menu; another's is only shown, and a click picks the item. ⌘1–9 pick the
+                items, unlabelled; the right-click menu closes one. */}
+            {item.branch &&
+              (item === selected ? (
+                <span
+                  className={menu?.path === item.path ? `${styles.branch} ${styles.open}` : styles.branch}
+                  role="button"
+                  title="Switch Branch"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    // Under the whole row, as wide as it.
+                    const row = event.currentTarget.closest('button') ?? event.currentTarget
+                    setMenu({ path: item.path, anchor: row.getBoundingClientRect() })
+                  }}
+                >
+                  <GitBranch size={11} strokeWidth={1.5} />
+                  <span>{item.branch}</span>
+                </span>
+              ) : (
+                <span className={`${styles.branch} ${styles.quiet}`}>
+                  <GitBranch size={11} strokeWidth={1.5} />
+                  <span>{item.branch}</span>
+                </span>
+              ))}
           </button>
         ))}
       </div>
 
+      {menu && <BranchMenu path={menu.path} anchor={menu.anchor} home={home} onClose={() => setMenu(null)} />}
+
       {selected?.kind === 'folder' && tree && (
         <>
           <div className={styles.divider} />
-          {/* The tree's title, as VS Code's explorer and v0 have it, with the branch checked
-              out at the right (it follows checkouts made anywhere). ⌘← folds the tree. */}
-          <div className={styles.treeHeader} title={selected.path}>
-            <span className={styles.treeName}>{nameOf(selected.path)}</span>
-            {selected.branch && (
-              <span className={styles.branch}>
-                <GitBranch size={10} strokeWidth={1.25} />
-                <span>{selected.branch}</span>
+          {/* The tree's title, as VS Code's explorer has it, with its buttons at the right while
+              the sidebar is hovered: a new file or folder, read again, fold every folder. */}
+          <div className={styles.treeHeader}>
+            <span className={styles.treeName} title={selected.path}>{nameOf(selected.path)}</span>
+            {!panel && (
+              <span className={styles.treeActions}>
+                <button title="New File (⌘N)" onClick={() => treeEdit('newFile')}>
+                  <FilePlus size={14} />
+                </button>
+                <button title="New Folder (⇧⌘N)" onClick={() => treeEdit('newFolder')}>
+                  <FolderPlus size={14} />
+                </button>
+                <button title="Refresh" onClick={() => treeEdit('refresh')}>
+                  <RotateCw size={13} />
+                </button>
+                <button title="Collapse Folders (⌘←)" onClick={onCollapse}>
+                  <ChevronsDownUp size={14} />
+                </button>
               </span>
             )}
           </div>
@@ -90,6 +123,9 @@ export function Sidebar({ items, selected, tree, panel, onToggle, onOpen, onPin 
               onToggle={onToggle}
               onOpen={onOpen}
               onPin={onPin}
+              onCreated={onCreated}
+              onMoved={onMoved}
+              onRemoved={onRemoved}
             />
           )}
         </>

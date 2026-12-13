@@ -1,19 +1,27 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { call, on, type Entry, type GitStatus } from '../bridge'
 import { iconFor } from './icons'
+import { coalesce } from '../coalesce'
 import styles from './Tree.module.css'
 import { ChevronRight } from 'lucide-react'
 
 type Git = 'modified' | 'added' | 'deleted' | 'ignored' | 'contains'
 type Row = { entry: Entry; depth: number; git: Git | null }
+/** A name being typed in the tree: of a new file or folder in `folder`, or of `path` renamed. */
+type Editing = { kind: 'new'; folder: string; directory: boolean } | { kind: 'rename'; path: string }
 
 const ROW = 24
+// The row of a new file or folder while its name is typed.
+const NEW = '\0new'
+const parentOf = (path: string) => path.slice(0, path.lastIndexOf('/'))
+const nameOfPath = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 
 /** The file tree of the folder at `root`. Folders are read when they are first opened. With
     the tree focused, the keys move a cursor through it as in Finder's list: ↑↓ move, → opens a
-    folder, ← closes it or goes up, ↵ opens a file in its own tab, space in the preview tab. */
-export function Tree({ root, expanded, selected, onToggle, onOpen, onPin }: {
+    folder, ← closes it or goes up, ↵ opens a file in its own tab, space in the preview tab, ⌘⌫
+    puts it in the Trash. Its right-click menu and ⌘N make, rename, copy and trash files there. */
+export function Tree({ root, expanded, selected, onToggle, onOpen, onPin, onCreated, onMoved, onRemoved }: {
   root: string
   expanded: Set<string>
   selected: string | null
@@ -22,6 +30,9 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin }: {
   onOpen: (path: string) => void
   /** A double click: the file keeps its tab. */
   onPin: (path: string) => void
+  onCreated: (path: string, directory: boolean) => void
+  onMoved: (from: string, to: string) => void
+  onRemoved: (path: string) => void
 }) {
   const [children, setChildren] = useState(() => new Map<string, Entry[]>())
   const [status, setStatus] = useState<GitStatus>({})
@@ -46,7 +57,7 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin }: {
   const shown = useRef(children)
   shown.current = children
   useEffect(() => {
-    const readStatus = () => call<GitStatus>('gitStatus', root).then((s) => setStatus(s ?? {}))
+    const readStatus = coalesce(() => call<GitStatus>('gitStatus', root).then((s) => setStatus(s ?? {})))
     readStatus()
     return on('fsChanged', ({ item, paths }) => {
       if (item !== root) return
@@ -73,9 +84,21 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin }: {
     return set
   }, [status])
 
+  const [editing, setEditing] = useState<Editing | null>(null)
+  // Why the last edit failed, shown at the tree's foot for a moment.
+  const [problem, setProblem] = useState<string | null>(null)
+  useEffect(() => {
+    if (!problem) return
+    const timer = setTimeout(() => setProblem(null), 5000)
+    return () => clearTimeout(timer)
+  }, [problem])
+
   const rows = useMemo(() => {
     const out: Row[] = []
     const walk = (dir: string, depth: number, ignored: boolean) => {
+      if (editing?.kind === 'new' && editing.folder === dir) {
+        out.push({ entry: { name: '', path: NEW, dir: editing.directory }, depth, git: null })
+      }
       for (const entry of children.get(dir) ?? []) {
         const own = ignored ? 'ignored' : status[entry.path]
         const git = own ?? (entry.dir && changedFolders.has(entry.path) ? 'contains' : null)
@@ -85,7 +108,7 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin }: {
     }
     walk(root, 0, false)
     return out
-  }, [root, children, expanded, status, changedFolders])
+  }, [root, children, expanded, status, changedFolders, editing])
 
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -97,7 +120,106 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin }: {
   // The keys' cursor shows once they are used, not after a click, as :focus-visible does.
   const [keyed, setKeyed] = useState(false)
 
+  // The new row in view as it opens.
+  useEffect(() => {
+    if (editing?.kind !== 'new') return
+    const at = rows.findIndex((r) => r.entry.path === NEW)
+    if (at >= 0) virtualizer.scrollToIndex(at)
+  }, [editing, rows.length])
+
+  const relist = (folder: string) =>
+    call<Entry[]>('listFolder', folder).then((list) => setChildren((prev) => new Map(prev).set(folder, list ?? [])))
+  const fail = (error: unknown) => setProblem(error instanceof Error ? error.message : String(error))
+  const done = () => {
+    setEditing(null)
+    scroller.current?.focus()
+  }
+
+  /** The name typed: made or renamed, true once it is. On a problem the name stays to be fixed,
+      unless `leaving`. */
+  const commit = async (name: string, leaving: boolean): Promise<boolean> => {
+    if (!editing) return true
+    const unchanged = editing.kind === 'new' ? !name.trim() : !name.trim() || name === nameOfPath(editing.path)
+    if (unchanged) {
+      done()
+      return true
+    }
+    try {
+      if (editing.kind === 'new') {
+        const { folder, directory } = editing
+        const path = await call<string>('createEntry', { folder, name, directory })
+        relist(folder)
+        setCursor(path)
+        done()
+        onCreated(path, directory)
+      } else {
+        const { path } = editing
+        const to = await call<string>('renameEntry', { path, name })
+        relist(parentOf(path))
+        setCursor(to)
+        done()
+        onMoved(path, to)
+      }
+      return true
+    } catch (error) {
+      fail(error)
+      if (leaving) setEditing(null)
+      return false
+    }
+  }
+
+  // Every folder shown read again, and git's view of them, for a change the watcher missed.
+  const refresh = () => {
+    call<GitStatus>('gitStatus', root).then((s) => setStatus(s ?? {}))
+    const folders = [...shown.current.keys()]
+    Promise.all(folders.map((path) => call<Entry[]>('listFolder', path).then((list) => [path, list ?? []] as const)))
+      .then((lists) => setChildren(new Map(lists)))
+  }
+
+  const isDir = (path: string) => path === root || !!rows.find((r) => r.entry.path === path)?.entry.dir
+
+  // From the right-click menu (a path) or File › New (none: beside the cursor).
+  const edit = useRef((_: { action: string; path?: string }) => {})
+  edit.current = ({ action, path }) => {
+    const target = path ?? cursor ?? selected
+    if (action === 'refresh') return refresh()
+    if (action === 'newFile' || action === 'newFolder') {
+      const folder = !target || !target.startsWith(root + '/') ? root : isDir(target) ? target : parentOf(target)
+      if (folder !== root && !expanded.has(folder)) onToggle(folder)
+      setEditing({ kind: 'new', folder, directory: action === 'newFolder' })
+    } else if (!target || target === root) {
+      return
+    } else if (action === 'rename') {
+      setCursor(target)
+      setEditing({ kind: 'rename', path: target })
+    } else if (action === 'duplicate') {
+      call<string>('duplicateEntry', target)
+        .then((copy) => {
+          relist(parentOf(target))
+          setCursor(copy)
+        })
+        .catch(fail)
+    } else if (action === 'trash') {
+      const at = rows.findIndex((r) => r.entry.path === target)
+      call('trashEntry', target)
+        .then(() => {
+          relist(parentOf(target))
+          // The cursor moves to the row that takes its place.
+          const next = rows.slice(at + 1).find((r) => !r.entry.path.startsWith(target + '/')) ?? rows[at - 1]
+          setCursor(next?.entry.path ?? null)
+          onRemoved(target)
+        })
+        .catch(fail)
+    }
+  }
+  useEffect(() => on('treeEdit', (e) => edit.current(e)), [])
+
   const onKeyDown = (event: React.KeyboardEvent) => {
+    if (event.metaKey && event.key === 'Backspace' && cursor) {
+      event.preventDefault()
+      edit.current({ action: 'trash', path: cursor })
+      return
+    }
     if (event.metaKey || event.altKey || event.ctrlKey) return
     setKeyed(true)
     const at = rows.findIndex((r) => r.entry.path === cursor)
@@ -141,11 +263,18 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin }: {
       tabIndex={0}
       onKeyDown={onKeyDown}
       onPointerDown={() => setKeyed(false)}
+      // Below the rows: the folder's own menu, to make something at its top.
+      onContextMenu={(event) => {
+        if (event.defaultPrevented) return
+        event.preventDefault()
+        call('contextMenu', { path: root, kind: 'root' })
+      }}
     >
       <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
         {virtualizer.getVirtualItems().map((item) => {
           const { entry, depth, git } = rows[item.index]
           const open = entry.dir && expanded.has(entry.path)
+          const naming = entry.path === NEW || (editing?.kind === 'rename' && editing.path === entry.path)
           return (
             <div
               key={entry.path}
@@ -157,10 +286,11 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin }: {
               style={{ transform: `translateY(${item.start}px)` }}
               title={entry.path}
               onClick={() => {
+                if (naming) return
                 setCursor(entry.path)
                 entry.dir ? onToggle(entry.path) : onOpen(entry.path)
               }}
-              onDoubleClick={() => !entry.dir && onPin(entry.path)}
+              onDoubleClick={() => !naming && !entry.dir && onPin(entry.path)}
               onContextMenu={(event) => {
                 event.preventDefault()
                 call('contextMenu', { path: entry.path, kind: entry.dir ? 'folder' : 'file' })
@@ -171,12 +301,68 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin }: {
                 <ChevronRight size={12} className={open ? styles.open : undefined} />
               </span>
               <img className={styles.icon} src={iconFor(entry.name, entry.dir)} alt="" />
-              <span className={styles.name}>{entry.name}</span>
+              {naming ? (
+                <NameField initial={entry.name} directory={entry.dir} onCommit={commit} onCancel={done} />
+              ) : (
+                <span className={styles.name}>{entry.name}</span>
+              )}
               <span className={styles.git} />
             </div>
           )
         })}
       </div>
+      {problem && (
+        <div className={styles.problem} role="alert" onClick={() => setProblem(null)}>
+          {problem}
+        </div>
+      )}
     </div>
+  )
+}
+
+/** Asks the tree shown for an edit, as File › New and the right-click menu do. */
+export const treeEdit = (action: 'newFile' | 'newFolder' | 'refresh') => window.trike.emit('treeEdit', { action })
+
+/** The name of a new or renamed row, typed in place as in Finder: ↵ keeps it, Esc lets it go,
+    and clicking away keeps it too. A file's name is picked without its extension. */
+function NameField({ initial, directory, onCommit, onCancel }: {
+  initial: string
+  directory: boolean
+  onCommit: (name: string, leaving: boolean) => Promise<boolean>
+  onCancel: () => void
+}) {
+  const input = useRef<HTMLInputElement>(null)
+  // Set once ↵ or Esc has answered, so the blur that follows doesn't answer again.
+  const answered = useRef(false)
+  useLayoutEffect(() => {
+    const field = input.current
+    if (!field) return
+    field.focus()
+    const dot = initial.lastIndexOf('.')
+    field.setSelectionRange(0, !directory && dot > 0 ? dot : initial.length)
+  }, [])
+  return (
+    <input
+      ref={input}
+      className={styles.field}
+      defaultValue={initial}
+      spellCheck={false}
+      autoCorrect="off"
+      autoCapitalize="off"
+      onClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        event.stopPropagation()
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          answered.current = true
+          onCommit(event.currentTarget.value, false).then((ok) => (answered.current = ok))
+        } else if (event.key === 'Escape') {
+          event.preventDefault()
+          answered.current = true
+          onCancel()
+        }
+      }}
+      onBlur={(event) => !answered.current && onCommit(event.currentTarget.value, true)}
+    />
   )
 }

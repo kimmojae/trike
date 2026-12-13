@@ -324,6 +324,39 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
             case .changed(let current): return (["changed": current], nil)
             case .failed(let problem): return (nil, problem)
             }
+        case "branches":
+            guard let path = args as? String else { return (nil, "branches needs a path") }
+            return (await Task.detached { Git.branches(at: URL(filePath: path)) }.value?.json, nil)
+        case "switchBranch":
+            // A branch picked in an item's branch menu: checked out in its folder.
+            guard let a = args as? [String: Any], let path = a["path"] as? String, let branch = a["branch"] as? String
+            else { return (nil, "switchBranch needs a path and a branch") }
+            if let problem = await Task.detached(operation: { Git.switchBranch(at: URL(filePath: path), to: branch) }).value {
+                return (nil, problem)
+            }
+            state.refreshBranches()
+            return (true, nil)
+        case "openWorktree":
+            // Another worktree picked in the menu: its folder takes the item's place.
+            guard let a = args as? [String: Any], let from = a["from"] as? String, let to = a["to"] as? String
+            else { return (nil, "openWorktree needs from and to") }
+            state.replace(from, with: URL(filePath: to))
+            return (nil, nil)
+        case "createEntry":
+            // A file or folder named in the tree.
+            guard let a = args as? [String: Any], let folder = a["folder"] as? String, let name = a["name"] as? String
+            else { return (nil, "createEntry needs a folder and a name") }
+            return FileOps.json(FileOps.create(in: folder, name: name, directory: a["directory"] as? Bool ?? false))
+        case "renameEntry":
+            guard let a = args as? [String: Any], let path = a["path"] as? String, let name = a["name"] as? String
+            else { return (nil, "renameEntry needs a path and a name") }
+            return FileOps.json(FileOps.rename(path, to: name))
+        case "duplicateEntry":
+            guard let path = args as? String else { return (nil, "duplicateEntry needs a path") }
+            return FileOps.json(FileOps.duplicate(path))
+        case "trashEntry":
+            guard let path = args as? String else { return (nil, "trashEntry needs a path") }
+            return FileOps.json(FileOps.trash(path))
         case "setTask":
             // A checkbox clicked in a Markdown preview.
             guard let a = args as? [String: Any], let path = a["path"] as? String, let line = a["line"] as? Int,
@@ -347,7 +380,9 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
             guard let a = args as? [String: Any], let path = a["path"] as? String,
                   let kind = (a["kind"] as? String).flatMap(ContextMenu.Kind.init(rawValue:))
             else { return (nil, "contextMenu needs a path and a kind") }
-            ContextMenu.show(for: path, kind: kind, in: webView) { [weak self] in self?.state.close(path) }
+            ContextMenu.show(for: path, kind: kind, in: webView,
+                             onClose: { [weak self] in self?.state.close(path) },
+                             onEdit: { [weak self] action in self?.send("treeEdit", ["action": action, "path": path]) })
             // Opening with another editor makes it the default, which the header shows.
             send("state", snapshot)
             return (nil, nil)

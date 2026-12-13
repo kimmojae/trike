@@ -55,20 +55,35 @@
   white-space: nowrap;
 }
 
-/* The branch in the tree's title, at the right. */
+/* A repo's branch at the right of its item, a button for its branch menu. */
 .branch {
   flex: 0 1 auto;
   min-width: 0;
-  max-width: 50%;
+  max-width: 55%;
+  height: 20px;
   display: flex;
   align-items: center;
   gap: 3px;
-  white-space: nowrap;
+  margin-right: -6px;
+  padding: 0 6px;
+  border-radius: 5px;
   font-size: 11px;
   font-weight: 400;
-  line-height: 1;
   color: var(--super-accent);
-  opacity: 0.85;
+}
+
+.branch:hover,
+.branch.open {
+  background: var(--super-accent-dim);
+}
+
+/* Another item's branch: shown, not a button. */
+.branch.quiet {
+  color: rgb(var(--super-text-tertiary));
+}
+
+.branch.quiet:hover {
+  background: none;
 }
 
 .branch svg {
@@ -81,42 +96,13 @@
   text-overflow: ellipsis;
 }
 
-.key {
-  font-size: 11px;
-  color: rgb(var(--super-text-tertiary));
-}
-
-/* An item's ×, in place of its ⌘ key while the item is hovered, as in Rex. */
-.close {
-  width: 18px;
-  height: 18px;
-  display: none;
-  place-items: center;
-  margin-right: -4px;
-  border-radius: 5px;
-  color: rgb(var(--super-text-secondary));
-}
-
-.close:hover {
-  background: var(--super-hover);
-  color: rgb(var(--super-text));
-}
-
-.item:hover .key {
-  display: none;
-}
-
-.item:hover .close {
-  display: grid;
-}
-
 .divider {
   height: 1px;
   margin: 8px 16px;
   background: rgb(var(--super-border));
 }
 
-/* The tree's title: the folder in small capitals, its branch at the right. */
+/* The tree's title: the folder in small capitals, its buttons at the right. */
 .treeHeader {
   display: flex;
   align-items: center;
@@ -136,8 +122,33 @@
   text-transform: uppercase;
 }
 
-.treeHeader .branch {
-  margin-left: auto;
-  letter-spacing: 0;
-  text-transform: none;
+/* The tree's buttons, shown while the sidebar is hovered or has the focus, as VS Code's. */
+.treeActions {
+  margin: 0 -6px 0 auto;
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+
+:global(aside):hover .treeActions,
+:global(aside):focus-within .treeActions {
+  opacity: 1;
+}
+
+.treeActions button {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: rgb(var(--super-text-secondary));
+}
+
+.treeActions button:hover {
+  background: var(--super-hover);
+  color: rgb(var(--super-text));
 }

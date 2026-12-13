@@ -1,13 +1,16 @@
 import AppKit
 
 /// The native right-click menu for a file, a folder or an open item: open it in an editor,
-/// reveal it in Finder, copy its path, close the item.
+/// reveal it in Finder, copy its path, close the item; in the tree, make, rename, copy or trash.
 @MainActor
 enum ContextMenu {
-    enum Kind: String { case file, folder, item }
+    /// `root` is the tree's empty room below its rows: the folder shown.
+    enum Kind: String { case file, folder, root, item }
 
-    /// Shows the menu at the pointer in `view`; `onClose` takes an open item out of the list.
-    static func show(for path: String, kind: Kind, in view: NSView, onClose: @escaping () -> Void) {
+    /// Shows the menu at the pointer in `view`; `onClose` takes an open item out of the list, and
+    /// `onEdit` hands the tree what to do ("newFile", "newFolder", "rename", "duplicate", "trash").
+    static func show(for path: String, kind: Kind, in view: NSView, onClose: @escaping () -> Void,
+                     onEdit: @escaping (String) -> Void) {
         let menu = NSMenu()
         if let editor = Editors.preferred {
             menu.addItem(action("Open in \(editor.name)", icon: icon(editor.url)) { Editors.open(path, in: editor) })
@@ -32,6 +35,17 @@ enum ContextMenu {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(path, forType: .string)
         })
+        if kind != .item {
+            menu.addItem(.separator())
+            menu.addItem(action("New File…") { onEdit("newFile") })
+            menu.addItem(action("New Folder…") { onEdit("newFolder") })
+        }
+        if kind == .file || kind == .folder {
+            menu.addItem(.separator())
+            menu.addItem(action("Rename…") { onEdit("rename") })
+            menu.addItem(action("Duplicate") { onEdit("duplicate") })
+            menu.addItem(action("Move to Trash") { onEdit("trash") })
+        }
         if kind == .item {
             menu.addItem(.separator())
             menu.addItem(action("Close", run: onClose))

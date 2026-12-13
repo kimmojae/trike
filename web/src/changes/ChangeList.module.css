@@ -70,7 +70,8 @@
 .stat {
   display: flex;
   gap: 4px;
-  font: 400 11px/1 var(--code-font, ui-monospace), ui-monospace, monospace;
+  font: 400 11px/1 -apple-system, sans-serif;
+  font-variant-numeric: tabular-nums;
 }
 
 .added {
@@ -85,7 +86,7 @@
 .letter {
   flex: none;
   width: 12px;
-  font: 600 10px/1 var(--code-font, ui-monospace), ui-monospace, monospace;
+  font: 600 10px/1 -apple-system, sans-serif;
   text-align: right;
 }
 

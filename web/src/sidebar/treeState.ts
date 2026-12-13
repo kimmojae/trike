@@ -27,6 +27,31 @@ export function close(tree: TreeState, path: string): TreeState {
   return { ...tree, tabs, file, preview: tree.preview === path ? null : tree.preview }
 }
 
+const inside = (path: string, folder: string) => path === folder || path.startsWith(folder + '/')
+
+/** `tree` after `from` was renamed `to`: its tabs, open folders and recent files follow it. */
+export function moved(tree: TreeState, from: string, to: string): TreeState {
+  const move = (path: string) => (inside(path, from) ? to + path.slice(from.length) : path)
+  return {
+    expanded: new Set([...tree.expanded].map(move)),
+    tabs: tree.tabs.map(move),
+    preview: tree.preview && move(tree.preview),
+    file: tree.file && move(tree.file),
+    recent: tree.recent.map(move),
+  }
+}
+
+/** `tree` after `path` went to the Trash: the tabs of what was in it close. */
+export function removed(tree: TreeState, path: string): TreeState {
+  let next = tree
+  for (const tab of tree.tabs) if (inside(tab, path)) next = close(next, tab)
+  return {
+    ...next,
+    expanded: new Set([...next.expanded].filter((p) => !inside(p, path))),
+    recent: next.recent.filter((p) => !inside(p, path)),
+  }
+}
+
 /** `tree` with the folders above `path`, inside `root`, opened. */
 export function expandTo(tree: TreeState, root: string, path: string): TreeState {
   const expanded = new Set(tree.expanded)

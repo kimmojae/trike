@@ -48,7 +48,7 @@ export function BrowserBar({ state, go, focus }: {
         <RotateCw size={14} />
       </button>
       <form className={styles.address} onSubmit={submit}>
-        <Globe size={13} />
+        <PageIcon icon={state?.icon} size={13} />
         <input
           ref={input}
           value={text}
@@ -65,6 +65,12 @@ export function BrowserBar({ state, go, focus }: {
       </form>
     </div>
   )
+}
+
+/** The page's own icon, as a browser shows it; a globe while it has none. */
+function PageIcon({ icon, size, className }: { icon?: string | null; size: number; className?: string }) {
+  if (!icon) return <Globe className={className} size={size} />
+  return <img className={className ? `${className} ${styles.favicon}` : styles.favicon} src={icon} width={size} height={size} alt="" />
 }
 
 /** The room in the card where the shell lays the page of the web view `viewKey`, or why there
@@ -130,10 +136,11 @@ export function DevServers({ ports, onOpen }: { ports: DevPort[]; onOpen: (url: 
 
 /** The browser's tabs, along the top of the card as a folder's file tabs are (and drawn like
     them), the page's title on each; its address is on the row below. */
-export function BrowserTabs({ tabs, current, titleOf, onSelect, onClose, onAdd }: {
+export function BrowserTabs({ tabs, current, titleOf, iconOf, onSelect, onClose, onAdd }: {
   tabs: Tab[]
   current: string | null
   titleOf: (tab: Tab) => string
+  iconOf: (tab: Tab) => string | null | undefined
   onSelect: (id: string) => void
   onClose: (id: string) => void
   onAdd: () => void
@@ -149,7 +156,7 @@ export function BrowserTabs({ tabs, current, titleOf, onSelect, onClose, onAdd }
           onClick={() => onSelect(tab.id)}
           onAuxClick={(e) => e.button === 1 && onClose(tab.id)}
         >
-          <Globe className={tabStyles.icon} size={14} />
+          <PageIcon className={tabStyles.icon} icon={iconOf(tab)} size={14} />
           <span className={styles.tabTitle}>{titleOf(tab)}</span>
           <button
             className={tabStyles.close}

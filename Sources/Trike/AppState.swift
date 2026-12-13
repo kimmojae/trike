@@ -92,6 +92,20 @@ final class AppState {
         changed()
     }
 
+    /// Shows the folder `to` in place of the item `from`, a worktree of the same repo picked in
+    /// its branch menu; if `to` is open already, that item is picked instead.
+    func replace(_ from: String, with to: URL) {
+        let to = Self.normalized(to)
+        if items.contains(where: { $0.url == to }) {
+            selected = to
+        } else if let index = items.firstIndex(where: { $0.url.path == from }) {
+            items[index] = Self.item(to)
+            if selected?.path == from { selected = to }
+            Recents.add(to)
+        }
+        changed()
+    }
+
     /// Reads the branches again, for when the user switched one in the terminal.
     func refreshBranches() {
         let next = items.map { item in

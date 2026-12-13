@@ -12,6 +12,9 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
     private var requested: [String: URL] = [:]
     private var readAccess: [String: URL] = [:]
     private var observations: [String: [NSKeyValueObservation]] = [:]
+    /// Each page's icon as a data URL, and the host it came from: kept while the browser stays
+    /// on that site, so it doesn't blink between its pages.
+    private var icons: [String: (host: String, url: String)] = [:]
     /// Tells the page where a folder's browser is: its address, title, history and errors.
     var onState: ((_ state: [String: Any]) -> Void)?
 
@@ -42,6 +45,7 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
         errors[key] = nil
         requested[key] = nil
         readAccess[key] = nil
+        icons[key] = nil
     }
 
     func go(key: String, action: String, url: String?) {
@@ -122,6 +126,7 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
             "canGoBack": view.canGoBack,
             "canGoForward": view.canGoForward,
             "error": errors[key] ?? NSNull(),
+            "icon": icons[key]?.url ?? NSNull(),
         ])
     }
 
@@ -140,7 +145,32 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         guard let key = key(of: webView) else { return }
         errors[key] = nil
+        if icons[key]?.host != webView.url?.host { icons[key] = nil }
         emit(key)
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard let key = key(of: webView), let page = webView.url, let host = page.host,
+              page.scheme == "http" || page.scheme == "https" else { return }
+        Task { await findIcon(webView, key, page, host) }
+    }
+
+    /// The icon the page names in its head, else the site's /favicon.ico, sent small.
+    private func findIcon(_ view: WKWebView, _ key: String, _ page: URL, _ host: String) async {
+        let named = try? await view.evaluateJavaScript(
+            "[...document.querySelectorAll('link[rel~=icon], link[rel=apple-touch-icon]')]"
+                + ".sort((a, b) => a.rel.includes('apple') - b.rel.includes('apple'))[0]?.href ?? null",
+            in: nil, contentWorld: .defaultClient)
+        var candidates = [(named as? String).flatMap(URL.init(string:))].compactMap { $0 }
+        if let root = URL(string: "/favicon.ico", relativeTo: page) { candidates.append(root) }
+        for url in candidates {
+            guard let (data, _) = try? await URLSession.shared.data(from: url),
+                  let image = NSImage(data: data), let png = image.png(side: 32) else { continue }
+            guard views[key] === view, view.url?.host == host else { return }
+            icons[key] = (host, "data:image/png;base64," + png.base64EncodedString())
+            emit(key)
+            return
+        }
     }
 
     /// Links that ask for a new window open in the same one.
@@ -148,5 +178,19 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
                  for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let url = action.request.url { webView.load(URLRequest(url: url)) }
         return nil
+    }
+}
+
+private extension NSImage {
+    /// The image drawn in a square `side` pixels across, as PNG.
+    func png(side: Int) -> Data? {
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side,
+                                         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+        NSGraphicsContext.restoreGraphicsState()
+        return rep.representation(using: .png, properties: [:])
     }
 }

@@ -40,6 +40,10 @@ export type Changes = { top: string; files: Change[]; patch: string }
 /** A port a program running in the open folder listens on, such as a dev server, from `devPorts`. */
 export type DevPort = { port: number; name: string }
 
+/** A repo's branches for its branch menu, from `branches`: the one checked out, the local ones
+    that could be (latest first), and its other worktrees. */
+export type BranchList = { current: string | null; local: string[]; worktrees: { path: string; branch: string | null }[] }
+
 /** An item of the main menu, from `commands`, run with `runCommand`. */
 export type MenuCommand = { id: string; title: string; menu: string; key: string }
 
@@ -52,6 +56,8 @@ export type BrowserState = {
   canGoBack: boolean
   canGoForward: boolean
   error: string | null
+  /** The page's icon, as a data URL; null while there is none. */
+  icon: string | null
 }
 
 export type State = {
@@ -105,6 +111,9 @@ type Events = {
   find: 'open' | 'next' | 'previous'
   /** A web address handed to Trike (from Rex, say), for the browser or Design mode. */
   openWeb: string
+  /** A tree edit from the right-click menu (with its path), File › New (⌘N, ⇧⌘N) or the tree's
+      header (without). */
+  treeEdit: { action: 'newFile' | 'newFolder' | 'rename' | 'duplicate' | 'trash' | 'refresh'; path?: string }
   /** Edit › Find in Folder (⌘⇧F). */
   findInFolder: null
   /** A path inside an open folder, opened again (from Rex, say): shown in the folder's tree. */

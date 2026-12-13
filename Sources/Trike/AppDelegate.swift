@@ -136,6 +136,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// ⇧⌘P: the same palette, listing the menu's commands.
+    /// ⌘N and ⇧⌘N: a new file or folder in the tree, beside the file shown.
+    @objc func newFile(_ sender: Any?) {
+        mainWindow?.send("treeEdit", ["action": "newFile"])
+    }
+
+    @objc func newFolder(_ sender: Any?) {
+        mainWindow?.send("treeEdit", ["action": "newFolder"])
+    }
+
     @objc func commandPalette(_ sender: Any?) {
         mainWindow?.send("commandPalette", nil)
     }
@@ -178,6 +187,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item("Quit Trike", #selector(NSApplication.terminate(_:)), "q"),
         ])
         add("File", [
+            item("New File…", #selector(newFile(_:)), "n"),
+            item("New Folder…", #selector(newFolder(_:)), "n", [.command, .shift]),
+            .separator(),
             item("Open…", #selector(openDocument(_:)), "o"),
             item("Go to File…", #selector(quickOpen(_:)), "p"),
             .separator(),

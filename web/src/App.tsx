@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { call, on, type State } from './bridge'
 import { FilePane, isMarkdown, isRendered, type View } from './FilePane'
 import { nameOf, Sidebar, type TreeState } from './sidebar/Sidebar'
-import { close, emptyTree, expandTo, savedTrees, show, toggle } from './sidebar/treeState'
+import { close, emptyTree, expandTo, moved, removed, savedTrees, show, toggle } from './sidebar/treeState'
 import { useSidebar } from './sidebar/useSidebar'
 import { Tabs } from './Tabs'
 import { SFSymbol } from './SFSymbol'
@@ -171,7 +171,8 @@ export function App() {
     if (root) setTrees((all) => ({ ...all, [root]: change(all[root] ?? emptyTree) }))
   }
 
-  useShortcuts(items, () => updateTree((t) => ({ ...t, expanded: new Set() })))
+  const collapseTree = () => updateTree((t) => ({ ...t, expanded: new Set() }))
+  useShortcuts(items, collapseTree)
 
   // A file inside the shown folder opens in its tree, with the folders above it opened;
   // anything else becomes an open item of its own.
@@ -272,6 +273,7 @@ export function App() {
         <Sidebar
           items={items}
           selected={selected}
+          home={state.home}
           tree={tree}
           panel={
             searching && root ? (
@@ -296,6 +298,7 @@ export function App() {
             ) : null
           }
           onToggle={(path) => updateTree((t) => toggle(t, path))}
+          onCollapse={collapseTree}
           // A file picked in the tree is shown, whichever mode the card was in.
           onOpen={(path) => {
             setMode('files')
@@ -305,6 +308,15 @@ export function App() {
             setMode('files')
             updateTree((t) => show(t, path, true))
           }}
+          // A file made in the tree opens in a tab of its own, a Markdown one ready to write in.
+          onCreated={(path, directory) => {
+            if (directory) return
+            setMode('files')
+            updateTree((t) => show(t, path, true))
+            if (isMarkdown(path)) setView('split')
+          }}
+          onMoved={(from, to) => updateTree((t) => moved(t, from, to))}
+          onRemoved={(path) => updateTree((t) => removed(t, path))}
         />
       </aside>
 
@@ -319,6 +331,7 @@ export function App() {
                 const url = s?.url ?? tab.url
                 return s?.title || (url ? url.replace(/^https?:\/\//, '') : 'New Tab')
               }}
+              iconOf={(tab) => tabs.stateOf(tab.id)?.icon}
               onSelect={tabs.select}
               onClose={tabs.close}
               onAdd={() => {

@@ -35,6 +35,36 @@
   box-shadow: inset 0 0 0 1px var(--super-accent);
 }
 
+/* A new or renamed row's name, typed in place. */
+.field {
+  flex: 1;
+  min-width: 0;
+  height: 20px;
+  margin-right: -4px;
+  padding: 0 4px;
+  border: 1px solid var(--super-accent);
+  border-radius: 4px;
+  outline: 0;
+  background: rgb(var(--super-pane));
+  font: inherit;
+  color: rgb(var(--super-text));
+  user-select: text;
+}
+
+/* Why a file couldn't be made, renamed or trashed, kept in view at the tree's foot. */
+.problem {
+  position: sticky;
+  bottom: 0;
+  margin-top: 8px;
+  padding: 6px 10px;
+  border: 1px solid rgb(var(--super-border));
+  border-radius: 6px;
+  background: rgb(var(--super-raised));
+  font-size: 12px;
+  white-space: normal;
+  color: rgb(var(--super-danger));
+}
+
 .chevron {
   flex: none;
   width: 16px;
@@ -75,7 +105,7 @@
 .git {
   flex: none;
   min-width: 12px;
-  font: 600 10px/1 var(--code-font, ui-monospace), ui-monospace, monospace;
+  font: 600 10px/1 -apple-system, sans-serif;
   text-align: right;
 }
 

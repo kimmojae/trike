@@ -50,7 +50,15 @@
   color: rgb(var(--super-text-tertiary));
 }
 
-.address svg {
+/* A site's own colours, shown whole even on a tab not picked. */
+img.favicon {
+  flex: none;
+  border-radius: 2px;
+  opacity: 1;
+}
+
+.address svg,
+.address .favicon {
   flex: none;
   width: 13px;
   height: 13px;
@@ -63,7 +71,8 @@
   border: 0;
   outline: 0;
   background: none;
-  font: 12px var(--code-font, ui-monospace), ui-monospace, monospace;
+  font: inherit;
+  font-size: 12px;
   color: rgb(var(--super-text));
   user-select: text;
 }
