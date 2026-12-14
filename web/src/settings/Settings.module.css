@@ -299,15 +299,74 @@
 
 .cards {
   display: flex;
-  gap: 12px;
+  gap: 10px;
   overflow-x: auto;
   /* Room for the picked card's ring and the scroll bar. */
   padding: 4px 14px 10px 4px;
   margin: -4px 0 0 -4px;
 }
 
+/* Auto, Light and Dark, in a row. */
+.schemes {
+  display: flex;
+  gap: 12px;
+  padding: 14px 14px 10px;
+}
+
+.preview.scheme {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+
+.mini {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+}
+
+/* Auto: the dark window over the light one, right of a slanted line. */
+.mini.cut {
+  clip-path: polygon(62% 0, 100% 0, 100% 100%, 38% 100%);
+}
+
+.miniWindow {
+  width: 74px;
+  height: 44px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px;
+  border: 1px solid;
+  border-right: 0;
+  border-bottom: 0;
+  border-top-left-radius: 7px;
+}
+
+.miniLights {
+  display: flex;
+  gap: 3px;
+}
+
+.miniLights span {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+}
+
+.miniPane {
+  flex: 1;
+  margin-left: 14px;
+  border: 1px solid;
+  border-right: 0;
+  border-bottom: 0;
+  border-top-left-radius: 4px;
+}
+
 .card {
-  width: 120px;
+  width: 96px;
   flex: none;
   display: flex;
   flex-direction: column;
@@ -321,15 +380,15 @@
 }
 
 .preview {
-  width: 120px;
-  height: 72px;
+  width: 96px;
+  height: 58px;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 10px;
-  margin-bottom: 6px;
-  padding: 0 11px;
-  border-radius: 10px;
+  gap: 8px;
+  margin-bottom: 5px;
+  padding: 0 9px;
+  border-radius: 8px;
   box-shadow: 0 0 0 1px rgb(var(--super-border));
 }
 
@@ -351,20 +410,20 @@
 .sample {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 19px;
+  gap: 6px;
+  font-size: 15px;
   line-height: 1;
 }
 
 .prompt {
-  padding: 3px 4px;
-  border-radius: 4px;
-  font: 600 12px/1 var(--code-font, ui-monospace), ui-monospace, monospace;
+  padding: 2px 3px;
+  border-radius: 3px;
+  font: 600 10px/1 var(--code-font, ui-monospace), ui-monospace, monospace;
 }
 
 .accent {
-  width: 7px;
-  height: 17px;
+  width: 5px;
+  height: 13px;
   border-radius: 3px;
 }
 
@@ -373,17 +432,17 @@
 }
 
 .dots span {
-  width: 13px;
-  height: 13px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
 }
 
 .dots span + span {
-  margin-left: -3px;
+  margin-left: -2px;
 }
 
 .label {
-  font-size: 12px;
+  font-size: 11px;
   white-space: nowrap;
 }
 

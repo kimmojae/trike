@@ -124,6 +124,19 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin, onCrea
   // The keys' cursor shows once they are used, not after a click, as :focus-visible does.
   const [keyed, setKeyed] = useState(false)
 
+  // The file shown in view each time it changes, once its folders are read and its row is there.
+  const reveal = useRef(selected)
+  useEffect(() => {
+    reveal.current = selected
+  }, [selected])
+  useEffect(() => {
+    if (!reveal.current) return
+    const at = rows.findIndex((r) => r.entry.path === reveal.current)
+    if (at < 0) return
+    reveal.current = null
+    virtualizer.scrollToIndex(at, { align: 'auto' })
+  }, [rows, selected])
+
   // The new row in view as it opens.
   useEffect(() => {
     if (editing?.kind !== 'new') return

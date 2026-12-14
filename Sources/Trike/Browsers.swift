@@ -12,6 +12,7 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
     private var requested: [String: URL] = [:]
     private var readAccess: [String: URL] = [:]
     private var observations: [String: [NSKeyValueObservation]] = [:]
+    private var styles: [String: String] = [:]
     /// Each page's icon as a data URL, and the host it came from: kept while the browser stays
     /// on that site, so it doesn't blink between its pages.
     private var icons: [String: (host: String, url: String)] = [:]
@@ -24,9 +25,14 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     /// Shows the browser of `key` in `rect` (page coordinates), loading `url` when it has
     /// none yet. A file on disk (an HTML file shown rendered) may read the files under
-    /// `readAccess`, so its stylesheets, scripts and images load.
-    func show(key: String, rect: CGRect, url: URL?, readAccess: URL? = nil) {
+    /// `readAccess`, so its stylesheets, scripts and images load. `style`, CSS the page added
+    /// (an HTML file gets Trike's thin scroll bars), goes into every page the view loads.
+    func show(key: String, rect: CGRect, url: URL?, readAccess: URL? = nil, style: String? = nil) {
         let view = views[key] ?? make(key)
+        if let style, styles[key] != style {
+            styles[key] = style
+            addStyle(style, to: view)
+        }
         for (other, otherView) in views where other != key { otherView.isHidden = true }
         if let host { view.frame = host.frame(fromPage: rect) }
         view.isHidden = false
@@ -38,6 +44,9 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
         views.values.forEach { $0.isHidden = true }
     }
 
+    /// A page is laid over the card now.
+    var isShowing: Bool { views.values.contains { !$0.isHidden } }
+
     /// Lets go of the browser of `key`, a tab closed, and its page.
     func close(key: String) {
         views.removeValue(forKey: key)?.removeFromSuperview()
@@ -46,6 +55,7 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
         requested[key] = nil
         readAccess[key] = nil
         icons[key] = nil
+        styles[key] = nil
     }
 
     func go(key: String, action: String, url: String?) {
@@ -78,6 +88,27 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
     func run(key: String, script: String, args: [String: Any]) async -> Any? {
         guard let view = views[key] else { return nil }
         return try? await view.callAsyncJavaScript(script, arguments: args, in: nil, contentWorld: .defaultClient)
+    }
+
+    /// `css` in a style element of its own, in the page now and in each page loaded after.
+    private func addStyle(_ css: String, to view: WKWebView) {
+        let script = """
+        (() => {
+          let el = document.getElementById('trike-style')
+          if (!el) { el = document.createElement('style'); el.id = 'trike-style'; document.documentElement.appendChild(el) }
+          el.textContent = css
+        })()
+        """
+        let source = "const css = \(Self.jsString(css));\n" + script
+        let controller = view.configuration.userContentController
+        controller.removeAllUserScripts()
+        controller.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: .defaultClient))
+        view.evaluateJavaScript(source, in: nil, in: .defaultClient)
+    }
+
+    private static func jsString(_ text: String) -> String {
+        let data = (try? JSONSerialization.data(withJSONObject: [text])) ?? Data("[\"\"]".utf8)
+        return String(decoding: data, as: UTF8.self) + "[0]"
     }
 
     private func load(_ view: WKWebView, _ key: String, _ url: URL) {

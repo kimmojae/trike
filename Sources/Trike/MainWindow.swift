@@ -104,6 +104,7 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
     func refreshTheme() {
         let dark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         let next = RexThemes.current(dark: dark)
+        focusCorner.update()
         window.backgroundColor = next?.sidebar ?? .windowBackgroundColor
         guard next != theme else { return }
         theme = next
@@ -141,6 +142,21 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
 
     /// The zoom before focus mode came on, to go back to as it goes off.
     private var focusZoom: Double?
+    private var focusOn = false
+    private let focusCorner = FocusCorner()
+
+    /// Focus mode's native corner button shows over a native view (HTML, Quick Look, the
+    /// browser), kept above them as they come.
+    private func updateFocusCorner() {
+        let shown = focusOn && (browsers.isShowing || quickLook.isShowing)
+        focusCorner.isHidden = !shown
+        guard shown else { return }
+        let size = focusCorner.frame.size
+        focusCorner.frame = NSRect(x: webView.bounds.width - size.width, y: webView.isFlipped ? 0 : webView.bounds.height - size.height,
+                                   width: size.width, height: size.height)
+        focusCorner.autoresizingMask = [.minXMargin, webView.isFlipped ? .maxYMargin : .minYMargin]
+        webView.addSubview(focusCorner, positioned: .above, relativeTo: nil)
+    }
 
     // MARK: Full screen
 
@@ -225,25 +241,30 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
             // A web address, or a file on disk with the folder it may read from.
             let url = (a["file"] as? String).map { URL(filePath: $0) } ?? (a["url"] as? String).flatMap(URL.init(string:))
             let readAccess = (a["readAccess"] as? String).map { URL(filePath: $0, directoryHint: .isDirectory) }
-            browsers.show(key: key, rect: rect, url: url, readAccess: readAccess)
+            browsers.show(key: key, rect: rect, url: url, readAccess: readAccess, style: a["style"] as? String)
+            updateFocusCorner()
             return (nil, nil)
         case "quickLookShow":
             guard let a = args as? [String: Any], let path = a["path"] as? String,
                   let rect = CGRect(page: a["rect"]) else { return (nil, "quickLookShow needs a path and a rect") }
             quickLook.show(path: path, rect: rect)
+            updateFocusCorner()
             return (nil, nil)
         case "quickLookReload":
             quickLook.reload()
             return (nil, nil)
         case "quickLookHide":
             quickLook.hide()
+            updateFocusCorner()
             return (nil, nil)
         case "browserHide":
             browsers.hide()
+            updateFocusCorner()
             return (nil, nil)
         case "browserClose":
             guard let key = args as? String else { return (nil, "browserClose needs a key") }
             browsers.close(key: key)
+            updateFocusCorner()
             return (nil, nil)
         case "browserGo":
             guard let a = args as? [String: Any], let key = a["key"] as? String, let action = a["action"] as? String
@@ -284,7 +305,9 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
             return (nil, nil)
         case "focus":
             // Focus mode coming on or going off: light or dark and zoom changed in it go back.
-            if args as? Bool == true {
+            focusOn = args as? Bool == true
+            updateFocusCorner()
+            if focusOn {
                 Appearance.save()
                 focusZoom = webView.pageZoom
             } else {

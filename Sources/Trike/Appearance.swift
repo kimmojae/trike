@@ -1,27 +1,48 @@
 import AppKit
 
-/// Trike light or dark apart from macOS (⌥⌘L, and focus mode's button). A change made in focus
-/// mode lasts only while it's on (MainWindow's `focus` call saves and restores).
+/// Trike light, dark, or following macOS (Settings › Themes, as Rex's Color scheme), kept for the
+/// next launch. ⌥⌘L and focus mode's button switch it too; a change made in focus mode lasts
+/// only while it's on (MainWindow's `focus` call saves and restores).
 @MainActor
 enum Appearance {
-    /// Light while macOS is dark, dark while it's light; again, and Trike follows macOS.
-    static func toggle() {
-        if NSApp.appearance != nil {
-            NSApp.appearance = nil
-        } else {
-            let dark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            NSApp.appearance = NSAppearance(named: dark ? .aqua : .darkAqua)
+    enum Mode: String { case auto, light, dark }
+
+    static var mode: Mode {
+        UserDefaults.standard.string(forKey: "appearance").flatMap(Mode.init(rawValue:)) ?? .auto
+    }
+
+    static func set(_ mode: Mode) {
+        UserDefaults.standard.set(mode == .auto ? nil : mode.rawValue, forKey: "appearance")
+        apply()
+    }
+
+    /// The saved mode put on the app, at launch and on each change.
+    static func apply() {
+        NSApp.appearance = switch mode {
+        case .auto: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
         }
     }
 
-    private static var saved: NSAppearance?? = nil
+    /// Light while Trike is dark, dark while it's light; from either, back to following macOS.
+    static func toggle() {
+        if mode != .auto {
+            set(.auto)
+        } else {
+            let dark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            set(dark ? .light : .dark)
+        }
+    }
+
+    private static var saved: Mode?
 
     /// Focus mode coming on: what it changes is undone when it goes off.
-    static func save() { saved = .some(NSApp.appearance) }
+    static func save() { saved = mode }
 
     static func restore() {
         guard let before = saved else { return }
-        NSApp.appearance = before
+        set(before)
         saved = nil
     }
 }

@@ -31,13 +31,25 @@ function getHighlighter() {
 
 /** The lines of `code` as tokens. Throws when the language has no grammar. */
 export async function highlight(code: string, lang: string): Promise<Token[][]> {
+  const lines: Token[][] = []
+  for await (const part of highlightInParts(code, lang, Infinity)) lines.push(...part)
+  return lines
+}
+
+/** `code`'s lines as tokens in parts, the first `first` lines, then `rest` at a time, as VS Code
+    colours what is on screen first: each part goes on from where the grammar left the last. */
+export async function* highlightInParts(code: string, lang: string, first: number, rest = 500): AsyncGenerator<Token[][]> {
   const h = await getHighlighter()
   if (!h.getLoadedLanguages().includes(lang)) {
     const load = bundledLanguages[lang as keyof typeof bundledLanguages]
     if (!load) throw new Error(`no grammar for ${lang}`)
     await h.loadLanguage(load)
   }
-  return h
-    .codeToTokensBase(code, { lang, theme: 'rex' })
-    .map((line) => line.map((t): Token => [t.content, t.color, t.fontStyle ?? 0]))
+  const lines = code.split('\n')
+  let state: ReturnType<typeof h.getLastGrammarState> | undefined
+  for (let start = 0, size = first; start < lines.length; start += size, size = rest) {
+    const tokens = h.codeToTokensBase(lines.slice(start, start + size).join('\n'), { lang, theme: 'rex', grammarState: state })
+    state = h.getLastGrammarState(tokens)
+    yield tokens.map((line) => line.map((t): Token => [t.content, t.color, t.fontStyle ?? 0]))
+  }
 }

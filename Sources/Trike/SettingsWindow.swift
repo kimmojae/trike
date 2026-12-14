@@ -71,6 +71,7 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
             "theme": RexThemes.current(dark: dark)?.json ?? NSNull(),
             "themes": RexThemes.all().map(\.json),
             "dark": dark,
+            "appearance": Appearance.mode.rawValue,
             "chosen": ["light": orNull(RexThemes.chosen(dark: false)), "dark": orNull(RexThemes.chosen(dark: true))],
             "rex": ["light": orNull(RexThemes.rexChoice(dark: false)), "dark": orNull(RexThemes.rexChoice(dark: true))],
             "editors": Editors.all.map(\.json),
@@ -99,6 +100,13 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
             else { return (nil, "setTheme needs an appearance") }
             RexThemes.choose(a["id"] as? String, dark: appearance == "dark")
             onThemeChange?()
+            refresh()
+            return (nil, nil)
+        case "setAppearance":
+            guard let mode = (args as? String).flatMap(Appearance.Mode.init(rawValue:)) else {
+                return (nil, "setAppearance takes auto, light or dark")
+            }
+            Appearance.set(mode)
             refresh()
             return (nil, nil)
         case "setEditor":

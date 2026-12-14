@@ -1,7 +1,6 @@
 import type { Token } from './highlight'
-import type { Request } from './highlight.worker'
+import type { Reply, Request } from './highlight.worker'
 
-type Reply = { id: number; lines?: Token[][]; error?: string }
 /** What names the language: a file's path, or a Markdown code fence's info (```ts). */
 type Source = { path: string } | { fence: string }
 
@@ -14,7 +13,7 @@ function getWorker() {
   worker = new Worker(new URL('./highlight.worker.ts', import.meta.url), { type: 'module' })
   worker.onmessage = (event: MessageEvent<Reply>) => {
     pending.get(event.data.id)?.(event.data)
-    pending.delete(event.data.id)
+    if (event.data.done) pending.delete(event.data.id)
   }
   return worker
 }
@@ -35,18 +34,38 @@ export function cached(code: string, source: Source): Token[][] | null {
   return cache.get(keyOf(code, source)) ?? null
 }
 
-/** Coloured lines of `code`, or null when its language has no grammar. */
-export async function colorize(code: string, source: Source): Promise<Token[][] | null> {
+/** Coloured lines of `code`, or null when its language has no grammar. `onPart` gets the lines
+    coloured so far as each part arrives, the first lines first, for a long file to show them.
+    Once `signal` aborts (the file went off screen), the rest isn't coloured and it gives null. */
+export async function colorize(
+  code: string,
+  source: Source,
+  onPart?: (lines: Token[][]) => void,
+  signal?: AbortSignal,
+): Promise<Token[][] | null> {
   const key = keyOf(code, source)
   const hit = cache.get(key)
   if (hit) return hit
   const id = nextId++
+  const lines: Token[][] = []
   const reply = await new Promise<Reply>((resolve) => {
-    pending.set(id, resolve)
+    pending.set(id, (reply) => {
+      if (reply.lines) {
+        lines.splice(reply.start ?? 0, reply.lines.length, ...reply.lines)
+        if (!reply.done) onPart?.(lines.slice())
+      }
+      if (reply.done) resolve(reply)
+    })
     getWorker().postMessage({ id, code, ...source } satisfies Request)
+    signal?.addEventListener('abort', () => {
+      // Already all coloured: nothing left to stop.
+      if (!pending.delete(id)) return
+      getWorker().postMessage({ cancel: id } satisfies Request)
+      resolve({ id, done: true, error: 'cancelled' })
+    })
   })
-  if (!reply.lines) return null
-  cache.set(key, reply.lines)
+  if (reply.error || !lines.length) return null
+  cache.set(key, lines)
   if (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value!)
-  return reply.lines
+  return lines
 }

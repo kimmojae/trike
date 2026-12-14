@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = Self.menu()
+        Appearance.apply()
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -125,7 +126,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// ⌥⌘L, as the Naps mod has it in Herdr: Trike light while macOS is dark, or dark while it's
     /// light, as for presenting; again, and Trike follows macOS. Not kept past quitting.
-    @objc func toggleAppearance(_ sender: Any?) { Appearance.toggle() }
+    @objc func toggleAppearance(_ sender: Any?) {
+        Appearance.toggle()
+        settingsWindow?.refresh()
+    }
 
     @objc func zoomIn(_ sender: Any?) { mainWindow?.zoom(1) }
     @objc func zoomOut(_ sender: Any?) { mainWindow?.zoom(-1) }

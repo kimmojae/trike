@@ -178,6 +178,17 @@ export function App() {
   const collapseTree = () => updateTree((t) => ({ ...t, expanded: new Set() }))
   useShortcuts(items, collapseTree)
 
+  // Follow the file shown, as herdr's explorer did: each time it changes (a tab picked, ⌘P), the
+  // folders above it open, and the tree scrolls it into view (Tree).
+  const shownFile = tree?.file ?? null
+  useEffect(() => {
+    if (!root || !shownFile?.startsWith(root + '/')) return
+    updateTree((t) => {
+      const next = expandTo(t, root, shownFile)
+      return next.expanded.size === t.expanded.size ? t : next
+    })
+  }, [root, shownFile])
+
   // A file inside the shown folder opens in its tree, with the folders above it opened;
   // anything else becomes an open item of its own.
   const openFile = (path: string) => {

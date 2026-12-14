@@ -10,6 +10,8 @@ export type Settings = {
   theme: Theme | null
   themes: Theme[]
   dark: boolean
+  /** Light, dark, or following macOS (Themes › Appearance, ⌥⌘L). */
+  appearance: 'auto' | 'light' | 'dark'
   chosen: { light: string | null; dark: string | null }
   rex: { light: string | null; dark: string | null }
   editors: { id: string; name: string; path: string }[]

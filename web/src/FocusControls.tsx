@@ -4,7 +4,8 @@ import styles from './FocusControls.module.css'
 
 /** Focus mode's buttons, which show only while the pointer is in the top right corner, so a
     presented page stays clean: a Markdown file's contents hidden or shown, and light or dark,
-    this time only. Esc leaves focus mode. */
+    this time only. Esc leaves focus mode. Over pages the shell lays a native view on (HTML,
+    Quick Look, the browser), FocusCorner.swift draws the light-or-dark button instead. */
 export function FocusControls({ light, contents, onContents }: {
   light: boolean
   /** The contents beside a Markdown file are shown (null: the file has none). */

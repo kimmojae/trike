@@ -22,7 +22,14 @@ export function CodeView({ path, text }: { path: string; text: string }) {
     if (hit) return
     let current = true
     const timer = setTimeout(() => setShowPlain(true), PLAIN_AFTER_MS)
-    colorize(code, { path }).then((result) => {
+    // The first lines show coloured as soon as they are, the rest as each part follows.
+    const onPart = (lines: Token[][]) => {
+      if (!current) return
+      clearTimeout(timer)
+      setColored(lines)
+    }
+    const abort = new AbortController()
+    colorize(code, { path }, onPart, abort.signal).then((result) => {
       if (!current) return
       clearTimeout(timer)
       if (result) setColored(result)
@@ -31,6 +38,7 @@ export function CodeView({ path, text }: { path: string; text: string }) {
     return () => {
       current = false
       clearTimeout(timer)
+      abort.abort()
     }
   }, [code, path])
 
@@ -50,7 +58,9 @@ export function CodeView({ path, text }: { path: string; text: string }) {
   return <div className={styles.code} data-find>{blocks}</div>
 }
 
-const Block = memo(function Block({ start, lines, tokens }: { start: number; lines: string[]; tokens: Token[][] | null }) {
+type BlockProps = { start: number; lines: string[]; tokens: Token[][] | null }
+
+const Block = memo(function Block({ start, lines, tokens }: BlockProps) {
   return (
     <div className={styles.block} style={{ containIntrinsicBlockSize: `${lines.length * 20}px` }}>
       {lines.map((line, i) => (
@@ -61,7 +71,14 @@ const Block = memo(function Block({ start, lines, tokens }: { start: number; lin
       ))}
     </div>
   )
-})
+}, sameBlock)
+
+// A block draws again only when its own lines or colours changed, not as later parts of a long
+// file arrive (each part comes as a new array of the same line arrays).
+function sameBlock(a: BlockProps, b: BlockProps) {
+  const same = <T,>(x: T[] | null, y: T[] | null) => x === y || (!!x && !!y && x.length === y.length && x.every((v, i) => v === y[i]))
+  return a.start === b.start && same(a.lines, b.lines) && same(a.tokens, b.tokens)
+}
 
 function renderToken([text, color, font]: Token, i: number) {
   return (
