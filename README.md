@@ -40,6 +40,7 @@ opens another of its worktrees.
 | --- | --- |
 | ⌘O | Open a file or folder |
 | ⌃R | Open a recent folder or file |
+| ⇧⌘E | Show the Rex terminal working in this folder (or start one there) |
 | ⌘N / ⇧⌘N | New file, new folder in the tree |
 | ⌘⌫ | Move the tree's file to the Trash |
 | ⌘P | Go to file |

@@ -61,6 +61,32 @@
   color: rgb(var(--super-text-tertiary));
 }
 
+/* Trike's name and version above the pages, where Rex shows its server. */
+.app {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.app img {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  -webkit-user-drag: none;
+}
+
+.app p {
+  margin: 0;
+}
+
+.appStatus {
+  font-size: 12px;
+  color: rgb(var(--super-text-secondary));
+}
+
 .pages {
   display: flex;
   flex-direction: column;
@@ -224,6 +250,40 @@
 
 .button:hover {
   background: rgb(var(--super-border));
+}
+
+/* An on/off switch: the knob slides right, the track takes the accent. */
+.switch {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: rgb(var(--super-border-strong));
+  transition: background 0.15s;
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  transition: transform 0.15s;
+}
+
+.switch.on {
+  background: var(--super-accent);
+}
+
+.switch.on::after {
+  transform: translateX(14px);
 }
 
 /* A text field in a row, filled as the search field is, with a check left of it once saved. */

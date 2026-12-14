@@ -16,6 +16,7 @@ enum Commands {
         for (m, top) in (NSApp.mainMenu?.items ?? []).enumerated() {
             for (i, item) in (top.submenu?.items ?? []).enumerated() {
                 guard let action = item.action, !item.isSeparatorItem, !skipped.contains(action) else { continue }
+                if action == #selector(AppDelegate.showInRex(_:)), !Integrations.rex { continue }
                 list.append(["id": "\(m).\(i)", "title": item.title.replacingOccurrences(of: "…", with: ""),
                              "menu": top.title, "key": shortcut(item)])
             }

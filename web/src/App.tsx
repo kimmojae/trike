@@ -387,7 +387,10 @@ export function App() {
               onClose={() => call('closeItem', selected.path)}
             />
           ) : (
-            <span className={styles.title}>{selected ? nameOf(selected.path) : ''}</span>
+            <span className={styles.title}>
+              {selected && <img className={styles.titleLogo} src="logo.png" alt="" />}
+              {selected ? nameOf(selected.path) : ''}
+            </span>
           )}
           <div className={styles.actions}>
             {mode === 'files' && file && isRendered(file) && (

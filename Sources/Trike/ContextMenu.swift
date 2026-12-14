@@ -31,6 +31,9 @@ enum ContextMenu {
         }
         if menu.numberOfItems > 0 { menu.addItem(.separator()) }
         menu.addItem(action("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: path)]) })
+        if Integrations.rex {
+            menu.addItem(action("Show in Rex") { AppDelegate.showInRex(path, window: view.window) })
+        }
         menu.addItem(action("Copy Path") {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(path, forType: .string)

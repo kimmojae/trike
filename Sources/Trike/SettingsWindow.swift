@@ -78,7 +78,11 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
             "editor": orNull(Editors.preferred?.id),
             "markdownDefault": (NSApp.delegate as? AppDelegate)?.isMarkdownDefault ?? false,
             "commandInstalled": CommandLineTool.isInstalled,
-            "doop": orNull(UserDefaults.standard.string(forKey: "doopURL")),
+            "doop": orNull(Integrations.doopURL),
+            "doopOn": Integrations.doopOn,
+            "rexOn": Integrations.rexOn,
+            "rexInstalled": RexSessions.tool != nil,
+            "version": orNull(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String),
         ]
     }
 
@@ -116,10 +120,19 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
             refresh()
             return (nil, nil)
         case "setDoop":
-            // An address such as http://localhost:4300, or nothing to turn Design mode off.
+            // An address such as http://localhost:4300.
             let text = (args as? String ?? "").trimmingCharacters(in: .whitespaces)
-            UserDefaults.standard.set(text.isEmpty ? nil : text, forKey: "doopURL")
+            Integrations.doopURL = text.isEmpty ? nil : text
             onDoopChange?()
+            refresh()
+            return (nil, nil)
+        case "setDoopOn":
+            Integrations.doopOn = args as? Bool ?? false
+            onDoopChange?()
+            refresh()
+            return (nil, nil)
+        case "setRexOn":
+            Integrations.rexOn = args as? Bool ?? false
             refresh()
             return (nil, nil)
         case "installCommand":

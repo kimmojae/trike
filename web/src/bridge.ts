@@ -21,7 +21,14 @@ export type Settings = {
   markdownDefault: boolean
   /** /usr/local/bin/trike leads to this Trike. */
   commandInstalled: boolean
+  /** Doop's address as typed, kept while Doop is off. */
   doop: string | null
+  doopOn: boolean
+  /** Show in Rex is turned on (it works only with Rex installed). */
+  rexOn: boolean
+  rexInstalled: boolean
+  /** Trike's version, under its name in the sidebar. */
+  version: string | null
 }
 
 /** Something opened in the window: a folder (a repo when it has a branch) or a single file. */

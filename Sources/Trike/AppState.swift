@@ -138,7 +138,7 @@ final class AppState {
             "editor": Editors.preferred?.id ?? NSNull(),
             "theme": theme?.json ?? NSNull(),
             "codeFont": RexThemes.terminalFont() ?? NSNull(),
-            "doop": UserDefaults.standard.string(forKey: "doopURL") ?? NSNull(),
+            "doop": Integrations.doop ?? NSNull(),
             "doopBox": DoopBox.isInstalled,
         ]
     }

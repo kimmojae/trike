@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 /// (`open -b`), Finder's Open With, the Dock icon, ⌘O. LaunchServices keeps the app to one
 /// instance, so a second `trike <path>` goes to the window that is already up.
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     let state = AppState()
     private var mainWindow: MainWindow?
     private var settingsWindow: SettingsWindow?
@@ -36,7 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         UserDefaults.standard.set(true, forKey: Self.askedKey)
         let alert = NSAlert()
         alert.messageText = "Open Markdown files with Trike?"
-        alert.informativeText = "Double-clicking a .md file in Finder will open it here. You can change this later from the Trike menu."
+        alert.informativeText = "Double-clicking a .md file in Finder will open it here. You can change this later in Settings."
         alert.addButton(withTitle: "Use Trike")
         alert.addButton(withTitle: "Not Now")
         guard let window = mainWindow?.window else { return }
@@ -154,6 +154,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mainWindow?.send("openRecent", nil)
     }
 
+    /// ⇧⌘E, back the way Rex's ⇧⌘E came: the Rex terminal working in the shown item's folder.
+    @objc func showInRex(_ sender: Any?) {
+        guard Integrations.rex, let path = state.selected?.path else { NSSound.beep(); return }
+        Self.showInRex(path, window: mainWindow?.window)
+    }
+
+    /// Show in Rex is there while Rex is turned on in Settings.
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        guard item.action == #selector(showInRex(_:)) else { return true }
+        item.isHidden = !Integrations.rex
+        return Integrations.rex
+    }
+
+    static func showInRex(_ path: String, window: NSWindow?) {
+        Task {
+            guard let problem = await RexSessions.show(path) else { return }
+            let alert = NSAlert()
+            alert.messageText = problem
+            if let window { alert.beginSheetModal(for: window, completionHandler: nil) } else { alert.runModal() }
+        }
+    }
+
     @objc func commandPalette(_ sender: Any?) {
         mainWindow?.send("commandPalette", nil)
     }
@@ -167,6 +189,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The page closes the tab shown, or asks for the window to close when none is left.
     @objc func closeTab(_ sender: Any?) {
+        // Another window in front (Settings) has no tabs: ⌘W closes it.
+        if let key = NSApp.keyWindow, key !== mainWindow?.window {
+            key.performClose(sender)
+            return
+        }
         // With the window closed there is no tab to close.
         guard let mainWindow, mainWindow.window.isVisible else { return }
         mainWindow.send("closeTab", nil)
@@ -188,7 +215,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         add("Trike", [
             item("Settings…", #selector(showSettings(_:)), ","),
-            item("Make Default for Markdown", #selector(makeMarkdownDefault(_:)), ""),
             .separator(),
             item("Hide Trike", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
@@ -202,6 +228,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item("Open…", #selector(openDocument(_:)), "o"),
             item("Open Recent…", #selector(openRecent(_:)), "r", [.control]),
             item("Go to File…", #selector(quickOpen(_:)), "p"),
+            item("Show in Rex", #selector(showInRex(_:)), "e", [.command, .shift]),
             .separator(),
             item("Close Tab", #selector(closeTab(_:)), "w"),
             item("Close Window", #selector(NSWindow.performClose(_:)), "w", [.command, .shift]),

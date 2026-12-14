@@ -157,6 +157,15 @@
   gap: 8px;
 }
 
+/* A folder with no file picked: the logo before its name. */
+.titleLogo {
+  width: 18px;
+  height: 18px;
+  filter: grayscale(1);
+  opacity: 0.7;
+  -webkit-user-drag: none;
+}
+
 /* The controls at the right of the header: the view of the file or diff, then the mode. */
 .actions {
   margin-left: auto;

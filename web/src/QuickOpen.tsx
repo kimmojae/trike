@@ -10,7 +10,7 @@ const LIMIT = 50
 
 // The last list of each folder, shown at once while it is read again.
 const lists = new Map<string, string[]>()
-// The menu's commands, read once: the menu doesn't change while Trike runs.
+// The menu's commands as last read, shown while they're read again: Settings can turn some on.
 let menuCommands: MenuCommand[] = []
 
 type Match = { path: string; score: number; hit: [number, number] | null }
@@ -62,7 +62,6 @@ export function QuickOpen({ root, recent, commands, onOpen, onRun, onClose }: {
   }, [root])
 
   useEffect(() => {
-    if (menuCommands.length) return
     call<MenuCommand[]>('commands').then((list) => setMenu((menuCommands = list ?? [])))
   }, [])
 

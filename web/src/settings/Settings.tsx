@@ -8,7 +8,7 @@ type Page = { id: 'general' | 'themes'; title: string; icon: LucideIcon; tile: s
 
 // Each page's tile takes a colour of the theme's terminal palette, as Rex's tiles have colours.
 const pages: Page[] = [
-  { id: 'general', title: 'General', icon: GearIcon, tile: '--super-tt-8', keywords: 'editor open default markdown finder command terminal cli doop design canvas' },
+  { id: 'general', title: 'General', icon: GearIcon, tile: '--super-tt-8', keywords: 'editor open default markdown finder command terminal cli integrations rex doop design canvas' },
   { id: 'themes', title: 'Themes', icon: Palette, tile: '--super-tt-5', keywords: 'theme appearance light dark color colour rex' },
 ]
 
@@ -50,6 +50,13 @@ export function Settings() {
             onKeyDown={(e) => e.key === 'Enter' && shown[0] && setPage(shown[0].id)}
           />
         </label>
+        <div className={styles.app}>
+          <img src="app-icon.png" alt="" />
+          <div>
+            <p>Trike</p>
+            <p className={styles.appStatus}>{state.version && `Version ${state.version}`}</p>
+          </div>
+        </div>
         <nav className={styles.pages}>
           {shown.map((p) => (
             <button key={p.id} className={p.id === page ? `${styles.page} ${styles.on}` : styles.page} onClick={() => setPage(p.id)}>
@@ -92,7 +99,7 @@ function General({ state }: { state: State }) {
           )}
         </Row>
       </Group>
-      <Group title="Command Line">
+      <Group title="System">
         <Row title="trike command" detail="Open files and folders from a terminal: trike . or trike README.md">
           {state.commandInstalled ? (
             <span className={styles.muted}>Installed</span>
@@ -102,13 +109,6 @@ function General({ state }: { state: State }) {
             </button>
           )}
         </Row>
-      </Group>
-      <Group title="Design">
-        <Row title="Doop" detail="Your Doop's address, such as localhost:4300 or https://doop.design. It shows the Design button; leave it empty if you don't use Doop.">
-          <Address value={state.doop ?? ''} placeholder="localhost:4300" onSave={(text) => call('setDoop', text)} />
-        </Row>
-      </Group>
-      <Group title="Markdown">
         <Row title="Default app for Markdown" detail="Double-clicking a .md file in Finder opens it in Trike.">
           {state.markdownDefault ? (
             <span className={styles.muted}>Trike</span>
@@ -118,6 +118,24 @@ function General({ state }: { state: State }) {
             </button>
           )}
         </Row>
+      </Group>
+      {/* Trike is a viewer on its own: each app it works with is off until switched on. */}
+      <Group title="Integrations">
+        <Row title="Rex" detail="Show in Rex (⇧⌘E) goes to the Rex terminal working in a folder.">
+          {state.rexInstalled ? (
+            <Switch on={state.rexOn} label="Rex" onChange={(on) => call('setRexOn', on)} />
+          ) : (
+            <span className={styles.muted}>Not installed</span>
+          )}
+        </Row>
+        <Row title="Doop" detail="The Design button shows the folder's Doop canvas.">
+          <Switch on={state.doopOn} label="Doop" onChange={(on) => call('setDoopOn', on)} />
+        </Row>
+        {state.doopOn && (
+          <Row title="Doop address" detail="Such as localhost:4300 or https://doop.design.">
+            <Address value={state.doop ?? ''} placeholder="localhost:4300" onSave={(text) => call('setDoop', text)} />
+          </Row>
+        )}
       </Group>
     </>
   )
@@ -251,6 +269,19 @@ function Address({ value, placeholder, onSave }: { value: string; placeholder: s
         onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
       />
     </div>
+  )
+}
+
+/** An on/off switch, as in Rex's Settings. */
+function Switch({ on, label, onChange }: { on: boolean; label: string; onChange: (on: boolean) => void }) {
+  return (
+    <button
+      className={on ? `${styles.switch} ${styles.on}` : styles.switch}
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={() => onChange(!on)}
+    />
   )
 }
 
