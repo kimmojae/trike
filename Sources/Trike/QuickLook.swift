@@ -27,9 +27,6 @@ final class QuickLook {
         view?.refreshPreviewItem()
     }
 
-    /// A preview is laid over the card now.
-    var isShowing: Bool { view?.isHidden == false }
-
     func hide() {
         view?.isHidden = true
         view?.previewItem = nil

@@ -44,9 +44,6 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
         views.values.forEach { $0.isHidden = true }
     }
 
-    /// A page is laid over the card now.
-    var isShowing: Bool { views.values.contains { !$0.isHidden } }
-
     /// Lets go of the browser of `key`, a tab closed, and its page.
     func close(key: String) {
         views.removeValue(forKey: key)?.removeFromSuperview()
