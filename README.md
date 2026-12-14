@@ -6,13 +6,14 @@
 
 <p align="center">
   A native macOS viewer for code, Markdown, git changes and dev servers.<br>
-  Made to sit beside the Rex terminal while agents write the code.
+  Made to sit beside the <a href="https://www.superlogical.com/rex">Rex</a> terminal while agents write the code.
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/macOS-14%2B-black?logo=apple" alt="macOS 14+">
   <img src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white" alt="Swift 6">
   <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React">
+  <a href="https://www.superlogical.com/rex"><img src="https://img.shields.io/badge/works%20with-Rex-7FD8C4" alt="Works with Rex"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
 </p>
 
@@ -27,12 +28,49 @@
 - **Browser**: the dev servers running in the folder, found with `lsof`
 - **Find**: ⌘P for files, ⇧⌘P for commands, ⌘F in a file, ⌘⇧F across the folder
 - **Live**: everything updates as files change on disk
-- **Rex's look**: Rex's 42 themes and its terminal font, light and dark
+- **Rex's look**: [Rex](https://www.superlogical.com/rex)'s 42 themes and its terminal font, light and dark
 
 Trike views code and hands editing to your code editor; Markdown it edits itself. Its tree makes,
 renames, duplicates and trashes files and folders, as Finder does; drag a row onto a folder to move it,
 or drop files from Finder to copy them in. A repo's branch label switches its branch, or
 opens another of its worktrees.
+
+## Integrations
+
+Trike is a viewer on its own. The apps it works with are off until you turn them on in
+**Settings › General › Integrations**.
+
+| | Works with | What it adds |
+| --- | --- | --- |
+| <img src="https://www.superlogical.com/favicon.ico" width="16" alt=""> | [Rex](https://www.superlogical.com/rex), the terminal | **Show in Rex** (⇧⌘E) goes to the Rex terminal working in the folder, or starts a session there. Rex's ⇧⌘E can open a pane's folder here (below). |
+| <img src="https://doop.design/favicon.png" width="16" alt=""> | [Doop](https://doop.design), the design canvas | The **Design** button shows the repo's Doop canvas, named by a `Doop canvas:` line in its AGENTS.md or CLAUDE.md. Doop on the web or a local server, not the desktop app. |
+
+Rex's themes are read from Rex.app whether or not the Rex integration is on.
+
+### Rex
+
+Show in Rex asks Rex through its `rex` command, so Rex needs **Remote Control** on (Rex's
+Settings › General) for Trike to switch to the session.
+
+The other way round, from a Rex pane to Trike: add this action to `~/.config/rex/init.lua`.
+
+```lua
+rex.action({
+  name = "open_in_trike",
+  title = "Open in Trike",
+  run = function(ctx)
+    local p, err = rex.block.call("com.superlogical.terminal", "process", {})
+    if not p then return nil, err end
+    local cwd = p.foreground and p.foreground.cwd
+    for _, a in ipairs(p.ancestors or {}) do cwd = cwd or a.cwd end
+    if not cwd then return nil, "no working directory" end
+    local h, start_err = rex.exec.start({ "/usr/bin/open", "-b", "dev.kimmojae.trike", cwd }, { detach = true })
+    if not h then return nil, start_err end
+    return cwd
+  end,
+})
+rex.bind("cmd+shift+e", "open_in_trike")
+```
 
 ## Shortcuts
 
@@ -40,7 +78,7 @@ opens another of its worktrees.
 | --- | --- |
 | ⌘O | Open a file or folder |
 | ⌃R | Open a recent folder or file |
-| ⇧⌘E | Show the Rex terminal working in this folder (or start one there) |
+| ⇧⌘E | Show in Rex (with the Rex integration on) |
 | ⌘N / ⇧⌘N | New file, new folder in the tree |
 | ⌘⌫ | Move the tree's file to the Trash |
 | ⌘P | Go to file |
@@ -67,8 +105,6 @@ cd trike
 scripts/bundle.sh          # builds Trike and installs it in ~/Applications
 bin/trike ~/some/project   # opens a folder, or the current one with no path
 ```
-
-To open a Rex pane's folder with a key, add an action to `~/.config/rex/init.lua` that runs `open -b dev.kimmojae.trike <cwd>`.
 
 ## Development
 

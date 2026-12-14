@@ -27,6 +27,8 @@ export type Settings = {
   /** Show in Rex is turned on (it works only with Rex installed). */
   rexOn: boolean
   rexInstalled: boolean
+  /** Rex's icon, read from the app installed (a data URL), or null. */
+  rexIcon: string | null
   /** Trike's version, under its name in the sidebar. */
   version: string | null
 }

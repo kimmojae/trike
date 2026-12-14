@@ -209,7 +209,7 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 }
 
-private extension NSImage {
+extension NSImage {
     /// The image drawn in a square `side` pixels across, as PNG.
     func png(side: Int) -> Data? {
         guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side,

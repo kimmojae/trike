@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Check, ChevronsUpDown, Palette, Search, Settings as GearIcon, type LucideIcon } from 'lucide-react'
 import { call, on, type Settings as State, type Theme } from '../bridge'
 import { applyTheme } from '../theme'
+import { toURL } from '../browser/useBrowser'
 import styles from './Settings.module.css'
 
 type Page = { id: 'general' | 'themes'; title: string; icon: LucideIcon; tile: string; keywords: string }
@@ -79,6 +80,18 @@ export function Settings() {
 }
 
 function General({ state }: { state: State }) {
+  // Doop is a web app: its icon is the one the Doop set here serves.
+  const [doopIcon, setDoopIcon] = useState<string | null>(null)
+  const doopURL = state.doop ? toURL(state.doop) : null
+  useEffect(() => {
+    if (!doopURL) return setDoopIcon(null)
+    let live = true
+    call<string | null>('doopIcon', new URL(doopURL).origin).then((icon) => live && setDoopIcon(icon ?? null))
+    return () => {
+      live = false
+    }
+  }, [doopURL])
+
   return (
     <>
       <Group title="Editor">
@@ -121,18 +134,18 @@ function General({ state }: { state: State }) {
       </Group>
       {/* Trike is a viewer on its own: each app it works with is off until switched on. */}
       <Group title="Integrations">
-        <Row title="Rex" detail="Show in Rex (⇧⌘E) goes to the Rex terminal working in a folder.">
+        <Row title="Rex" icon={state.rexIcon} detail="Show in Rex (⇧⌘E) goes to the Rex terminal working in a folder.">
           {state.rexInstalled ? (
             <Switch on={state.rexOn} label="Rex" onChange={(on) => call('setRexOn', on)} />
           ) : (
             <span className={styles.muted}>Not installed</span>
           )}
         </Row>
-        <Row title="Doop" detail="The Design button shows the folder's Doop canvas.">
+        <Row title="Doop" icon={doopIcon} detail="The Design button shows the folder's Doop canvas. Doop on the web or a local server, not the desktop app.">
           <Switch on={state.doopOn} label="Doop" onChange={(on) => call('setDoopOn', on)} />
         </Row>
         {state.doopOn && (
-          <Row title="Doop address" detail="Such as localhost:4300 or https://doop.design.">
+          <Row title="Doop address" indent={!!doopIcon} detail="Such as localhost:4300 or https://doop.design.">
             <Address value={state.doop ?? ''} placeholder="localhost:4300" onSave={(text) => call('setDoop', text)} />
           </Row>
         )}
@@ -294,9 +307,18 @@ function Group({ title, children }: { title: ReactNode; children: ReactNode }) {
   )
 }
 
-function Row({ title, detail, children }: { title: string; detail?: string; children: ReactNode }) {
+function Row({ title, icon, indent, detail, children }: {
+  title: string
+  /** An app's icon before the title. */
+  icon?: string | null
+  /** Under the row above, its title lined up with that row's beside its icon. */
+  indent?: boolean
+  detail?: string
+  children: ReactNode
+}) {
   return (
-    <div className={styles.row}>
+    <div className={indent ? `${styles.row} ${styles.indent}` : styles.row}>
+      {icon && <img className={styles.rowIcon} src={icon} alt="" />}
       <div>
         <div className={styles.rowTitle}>{title}</div>
         {detail && <div className={styles.rowDetail}>{detail}</div>}

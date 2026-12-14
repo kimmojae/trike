@@ -82,8 +82,34 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
             "doopOn": Integrations.doopOn,
             "rexOn": Integrations.rexOn,
             "rexInstalled": RexSessions.tool != nil,
+            "rexIcon": orNull(appIcon(RexThemes.rexBundleID)),
             "version": orNull(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String),
         ]
+    }
+
+    /// An installed app's icon as macOS shows it, read from the app rather than shipped here.
+    private func appIcon(_ bundleID: String) -> String? {
+        guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID),
+              let png = NSWorkspace.shared.icon(forFile: app.path).png(side: 40) else { return nil }
+        return "data:image/png;base64," + png.base64EncodedString()
+    }
+
+    private static var siteIcons: [URL: String] = [:]
+
+    /// A site's own icon, the large one for home screens first, as a data URL: Doop is a web
+    /// app, so its icon comes from the Doop the user set rather than from an app installed.
+    private static func siteIcon(_ origin: URL) async -> String? {
+        if let icon = siteIcons[origin] { return icon }
+        for path in ["/apple-touch-icon.png", "/favicon.png", "/favicon.ico"] {
+            guard let url = URL(string: path, relativeTo: origin),
+                  let (data, response) = try? await URLSession.shared.data(from: url),
+                  (response as? HTTPURLResponse)?.statusCode == 200,
+                  let png = NSImage(data: data)?.png(side: 56) else { continue }
+            let icon = "data:image/png;base64," + png.base64EncodedString()
+            siteIcons[origin] = icon
+            return icon
+        }
+        return nil
     }
 
     private func orNull(_ value: String?) -> Any { value.map { $0 as Any } ?? NSNull() }
@@ -126,6 +152,9 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
             onDoopChange?()
             refresh()
             return (nil, nil)
+        case "doopIcon":
+            guard let address = args as? String, let origin = URL(string: address) else { return (nil, nil) }
+            return (await Self.siteIcon(origin), nil)
         case "setDoopOn":
             Integrations.doopOn = args as? Bool ?? false
             onDoopChange?()

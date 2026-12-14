@@ -183,6 +183,24 @@
   padding: 10px 14px;
 }
 
+/* An app's icon, as macOS draws it, before the row's title. */
+.rowIcon {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  margin-right: -6px;
+  -webkit-user-drag: none;
+}
+
+.rowIcon + div {
+  flex: 1;
+}
+
+/* The icon's width and the gap after it. */
+.indent > div:first-child {
+  padding-left: 38px;
+}
+
 .row + .row {
   border-top: 1px solid var(--super-selected);
   margin: 0 14px;
