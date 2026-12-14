@@ -9,6 +9,7 @@ const RECENTS = 5
 const SHORTCUTS: [string, string][] = [
   ['Go to File', '⌘P'],
   ['Commands', '⇧⌘P'],
+  ['Open Recent', '⌃R'],
   ['Find in Folder', '⌘⇧F'],
   ['Switch Open Items', '⌘1–9'],
   ['Toggle Sidebar', '⌃⌘S'],

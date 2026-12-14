@@ -35,6 +35,7 @@ import type { FindQuery } from './find/FindBar'
 import { dropFolderAt } from './dropTarget'
 import { useShortcuts } from './useShortcuts'
 import { FocusControls } from './FocusControls'
+import { OpenRecent } from './OpenRecent'
 import { Tooltips } from './Tooltips'
 import { useStored } from './useStored'
 import { applyTheme } from './theme'
@@ -54,7 +55,7 @@ export function App() {
     doopBox: false,
   })
   // ⌘P's palette is open, or ⇧⌘P's, which starts on the menu's commands.
-  const [palette, setPalette] = useState<'files' | 'commands' | null>(null)
+  const [palette, setPalette] = useState<'files' | 'commands' | 'recent' | null>(null)
   const paletteOpen = palette !== null
   // Files are being dragged over the window.
   const [dropHover, setDropHover] = useState(false)
@@ -85,6 +86,7 @@ export function App() {
   useEffect(() => on('dropFiles', ({ paths, x, y }) => !dropFolderAt(x, y) && call('openPaths', paths)), [])
   useEffect(() => on('quickOpen', () => setPalette('files')), [])
   useEffect(() => on('commandPalette', () => setPalette('commands')), [])
+  useEffect(() => on('openRecent', () => setPalette('recent')), [])
   useEffect(() => on('toggleView', () => toggleView.current()), [])
   useEffect(() => on('focus', () => setFocus((f) => !f)), [])
   useEffect(() => on('findInFolder', () => setSearching((n) => n + 1)), [])
@@ -534,7 +536,8 @@ export function App() {
             onContents={() => setFocusContents((c) => !c)}
           />
         )}
-        {palette && (palette === 'commands' || tree) && (
+        {palette === 'recent' && <OpenRecent recents={state.recents} home={state.home} onClose={() => setPalette(null)} />}
+        {(palette === 'commands' || (palette === 'files' && tree)) && (
           <QuickOpen
             root={root}
             recent={tree?.recent ?? []}

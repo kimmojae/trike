@@ -102,6 +102,8 @@ type Events = {
   dropFiles: { paths: string[]; x: number; y: number }
   browser: BrowserState
   quickOpen: null
+  /** ⌃R: the folders and files opened lately. */
+  openRecent: null
   /** ⇧⌘P: the palette, listing the menu's commands. */
   commandPalette: null
   /** ⌘E: read ↔ edit a Markdown file, rendered ↔ source for HTML and SVG. */

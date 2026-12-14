@@ -18,13 +18,13 @@
   color: rgb(var(--super-text-secondary));
 }
 
-/* Over a native web view nothing can float; the bar takes a row above it. */
+/* Over a native web view nothing can float: the bar takes a layer above it instead, at the
+   floating bar's place and size, so it looks the same. */
 .inline {
   position: static;
-  width: auto;
   flex: none;
-  margin: 4px 12px 8px;
-  box-shadow: none;
+  align-self: flex-end;
+  margin: 6px 18px 6px 0;
 }
 
 .bar input {

@@ -87,28 +87,34 @@ export function FilePane({ path, root, view, covered, findAt, onOpenFile }: {
   const parts = (inRoot ? path.slice(root.length) : path).split('/').filter(Boolean)
   const crumbs = inRoot ? parts.slice(0, -1) : parts.slice(-4, -1)
 
+  const findBar = find.query && (
+    <FindBar
+      query={find.query}
+      result={finder.result}
+      focus={find.focus}
+      onQuery={find.update}
+      onNavigate={finder.navigate}
+      onClose={find.close}
+      textOnly={html}
+      inline={html}
+    />
+  )
+
   return (
     <>
-      <div className={styles.crumbs} title={path}>
-        {!inRoot && parts.length > 4 && <span>… ›</span>}
-        {crumbs.map((part, i) => (
-          <span key={i}>{part} ›</span>
-        ))}
-        <span className={styles.current}>{parts.at(-1)}</span>
+      <div className={styles.crumbs}>
+        <span className={styles.path} title={path}>
+          {!inRoot && parts.length > 4 && <span>… ›</span>}
+          {crumbs.map((part, i) => (
+            <span key={i}>{part} ›</span>
+          ))}
+          <span className={styles.current}>{parts.at(-1)}</span>
+        </span>
       </div>
       <div className={styles.stage}>
-        {find.query && (
-          <FindBar
-            query={find.query}
-            result={finder.result}
-            focus={find.focus}
-            onQuery={find.update}
-            onNavigate={finder.navigate}
-            onClose={find.close}
-            textOnly={html}
-            inline={html}
-          />
-        )}
+        {/* Over an HTML page's native view nothing can float, so its bar takes a layer of its
+            own above the page, in the place and at the size the floating one has. */}
+        {findBar}
         <div className={styles.body} ref={body}>
           {html ? (
             <HtmlPreview path={path} readAccess={root ?? path.slice(0, path.lastIndexOf('/'))} covered={covered} />

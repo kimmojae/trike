@@ -361,6 +361,12 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
             case .success(let moved): return (moved, nil)
             case .failure(let problem): return (nil, problem.message)
             }
+        case "removeRecent":
+            // A recent item's × in ⌃R's list.
+            guard let path = args as? String else { return (nil, "removeRecent needs a path") }
+            Recents.remove(path)
+            send("state", snapshot)
+            return (nil, nil)
         case "openPaths":
             // Files dropped on the window away from the tree: they open as items.
             for path in args as? [String] ?? [] { state.open(URL(filePath: path)) }

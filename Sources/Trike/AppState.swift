@@ -155,6 +155,11 @@ enum Recents {
         UserDefaults.standard.set(Array(([url.path] + paths.filter { $0 != url.path }).prefix(limit)), forKey: key)
     }
 
+    static func remove(_ path: String) {
+        let paths = UserDefaults.standard.stringArray(forKey: key) ?? []
+        UserDefaults.standard.set(paths.filter { $0 != path }, forKey: key)
+    }
+
     /// The ones that still exist.
     static func list() -> [URL] {
         (UserDefaults.standard.stringArray(forKey: key) ?? [])

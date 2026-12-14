@@ -39,6 +39,7 @@ opens another of its worktrees.
 | Key | Action |
 | --- | --- |
 | ⌘O | Open a file or folder |
+| ⌃R | Open a recent folder or file |
 | ⌘N / ⇧⌘N | New file, new folder in the tree |
 | ⌘⌫ | Move the tree's file to the Trash |
 | ⌘P | Go to file |

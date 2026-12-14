@@ -149,6 +149,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mainWindow?.send("treeEdit", ["action": "newFolder"])
     }
 
+    /// ⌃R, as VS Code: the folders and files opened lately.
+    @objc func openRecent(_ sender: Any?) {
+        mainWindow?.send("openRecent", nil)
+    }
+
     @objc func commandPalette(_ sender: Any?) {
         mainWindow?.send("commandPalette", nil)
     }
@@ -195,6 +200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item("New Folder…", #selector(newFolder(_:)), "n", [.command, .shift]),
             .separator(),
             item("Open…", #selector(openDocument(_:)), "o"),
+            item("Open Recent…", #selector(openRecent(_:)), "r", [.control]),
             item("Go to File…", #selector(quickOpen(_:)), "p"),
             .separator(),
             item("Close Tab", #selector(closeTab(_:)), "w"),
