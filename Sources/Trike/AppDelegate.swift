@@ -135,6 +135,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         settingsWindow?.refresh()
     }
 
+    /// ⌥Z, as VS Code's: long lines on or off for every file, kept as Settings keeps it.
+    @objc func toggleWordWrap(_ sender: Any?) {
+        WordWrap.on.toggle()
+        mainWindow?.refreshState()
+        settingsWindow?.refresh()
+    }
+
     @objc func zoomIn(_ sender: Any?) { mainWindow?.zoom(1) }
     @objc func zoomOut(_ sender: Any?) { mainWindow?.zoom(-1) }
     @objc func actualSize(_ sender: Any?) { mainWindow?.zoom(0) }
@@ -164,8 +171,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         Self.showInRex(path, window: mainWindow?.window)
     }
 
-    /// Show in Rex is there while Rex is turned on in Settings.
+    /// Show in Rex is there while Rex is turned on in Settings; Word Wrap is ticked while on.
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(toggleWordWrap(_:)) {
+            item.state = WordWrap.on ? .on : .off
+            return true
+        }
         guard item.action == #selector(showInRex(_:)) else { return true }
         item.isHidden = !Integrations.rex
         return Integrations.rex
@@ -267,6 +278,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             .separator(),
             item("Read / Edit", #selector(toggleEditing(_:)), "e"),
             item("Focus", #selector(toggleFocus(_:)), "\r", [.command, .shift]),
+            item("Word Wrap", #selector(toggleWordWrap(_:)), "z", [.option]),
             item("Switch Light and Dark", #selector(toggleAppearance(_:)), "l", [.command, .option]),
             .separator(),
             item("Actual Size", #selector(actualSize(_:)), "0"),

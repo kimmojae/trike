@@ -1,16 +1,26 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Check, ChevronsUpDown, Palette, Search, Settings as GearIcon, type LucideIcon } from 'lucide-react'
+import { Blocks, Check, ChevronsUpDown, CodeXml, Palette, Search, Settings as GearIcon, type LucideIcon } from 'lucide-react'
 import { call, on, type Settings as State, type Theme } from '../bridge'
 import { applyTheme } from '../theme'
 import { toURL } from '../browser/useBrowser'
 import styles from './Settings.module.css'
 
-type Page = { id: 'general' | 'themes'; title: string; icon: LucideIcon; tile: string; keywords: string }
+type Page = {
+  id: 'general' | 'editor' | 'themes' | 'integrations'
+  title: string
+  icon: LucideIcon
+  tile: string
+  keywords: string
+  /** Starts another bunch in the sidebar, set apart as Rex sets its own. */
+  apart?: boolean
+}
 
 // Each page's tile takes a colour of the theme's terminal palette, as Rex's tiles have colours.
 const pages: Page[] = [
-  { id: 'general', title: 'General', icon: GearIcon, tile: '--super-tt-8', keywords: 'editor open default markdown finder command terminal cli integrations rex doop design canvas' },
-  { id: 'themes', title: 'Themes', icon: Palette, tile: '--super-tt-5', keywords: 'theme appearance light dark color colour rex' },
+  { id: 'general', title: 'General', icon: GearIcon, tile: '--super-tt-8', keywords: 'login startup launch default markdown finder command terminal cli' },
+  { id: 'editor', title: 'Editor', icon: CodeXml, tile: '--super-tt-4', keywords: 'editor open code word wrap line' },
+  { id: 'themes', title: 'Themes', icon: Palette, tile: '--super-tt-5', keywords: 'theme appearance light dark color colour rex', apart: true },
+  { id: 'integrations', title: 'Integrations', icon: Blocks, tile: '--super-tt-2', keywords: 'integrations rex doop design canvas terminal', apart: true },
 ]
 
 /** The Settings window (⌘,), laid out as Rex's: a sidebar of pages with a search field, then
@@ -60,7 +70,11 @@ export function Settings() {
         </div>
         <nav className={styles.pages}>
           {shown.map((p) => (
-            <button key={p.id} className={p.id === page ? `${styles.page} ${styles.on}` : styles.page} onClick={() => setPage(p.id)}>
+            <button
+              key={p.id}
+              className={[styles.page, p.id === page && styles.on, p.apart && !q && styles.apart].filter(Boolean).join(' ')}
+              onClick={() => setPage(p.id)}
+            >
               <span className={styles.tile} style={{ background: `var(${p.tile})` }}>
                 <p.icon size={14} />
               </span>
@@ -73,43 +87,28 @@ export function Settings() {
         <header className={styles.header} data-drag>
           <h1>{current.title}</h1>
         </header>
-        <div className={styles.body}>{page === 'general' ? <General state={state} /> : <Themes state={state} />}</div>
+        <div className={styles.body}>
+          {page === 'general' ? (
+            <General state={state} />
+          ) : page === 'editor' ? (
+            <Editor state={state} />
+          ) : page === 'themes' ? (
+            <Themes state={state} />
+          ) : (
+            <Integrations state={state} />
+          )}
+        </div>
       </main>
     </div>
   )
 }
 
 function General({ state }: { state: State }) {
-  // Doop is a web app: its icon is the one the Doop set here serves.
-  const [doopIcon, setDoopIcon] = useState<string | null>(null)
-  const doopURL = state.doop ? toURL(state.doop) : null
-  useEffect(() => {
-    if (!doopURL) return setDoopIcon(null)
-    let live = true
-    call<string | null>('doopIcon', new URL(doopURL).origin).then((icon) => live && setDoopIcon(icon ?? null))
-    return () => {
-      live = false
-    }
-  }, [doopURL])
-
   return (
     <>
-      <Group title="Editor">
-        <Row title="Open in" detail="The editor the header button and the right-click menu open files in.">
-          {state.editors.length ? (
-            <span className={styles.select}>
-              <select value={state.editor ?? ''} onChange={(e) => call('setEditor', e.target.value)}>
-                {state.editors.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.name}
-                  </option>
-                ))}
-              </select>
-              <ChevronsUpDown />
-            </span>
-          ) : (
-            <span className={styles.muted}>No code editor found</span>
-          )}
+      <Group title="Launch">
+        <Row title="Open at login" detail="Trike opens with the folders and files open when it last quit.">
+          <Switch on={state.openAtLogin} label="Open at login" onChange={(on) => call('setOpenAtLogin', on)} />
         </Row>
       </Group>
       <Group title="System">
@@ -132,8 +131,57 @@ function General({ state }: { state: State }) {
           )}
         </Row>
       </Group>
+    </>
+  )
+}
+
+function Editor({ state }: { state: State }) {
+  return (
+    <>
+      <Group title="Code Editor">
+        <Row title="Open in" detail="The editor the header button and the right-click menu open files in.">
+          {state.editors.length ? (
+            <span className={styles.select}>
+              <select value={state.editor ?? ''} onChange={(e) => call('setEditor', e.target.value)}>
+                {state.editors.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronsUpDown />
+            </span>
+          ) : (
+            <span className={styles.muted}>No code editor found</span>
+          )}
+        </Row>
+      </Group>
+      <Group title="Code">
+        <Row title="Word wrap" detail="Long lines of code and diffs go on below instead of off to the right. ⌥Z switches it.">
+          <Switch on={state.wrap} label="Word wrap" onChange={(on) => call('setWrap', on)} />
+        </Row>
+      </Group>
+    </>
+  )
+}
+
+function Integrations({ state }: { state: State }) {
+  // Doop is a web app: its icon is the one the Doop set here serves.
+  const [doopIcon, setDoopIcon] = useState<string | null>(null)
+  const doopURL = state.doop ? toURL(state.doop) : null
+  useEffect(() => {
+    if (!doopURL) return setDoopIcon(null)
+    let live = true
+    call<string | null>('doopIcon', new URL(doopURL).origin).then((icon) => live && setDoopIcon(icon ?? null))
+    return () => {
+      live = false
+    }
+  }, [doopURL])
+
+  return (
+    <>
       {/* Trike is a viewer on its own: each app it works with is off until switched on. */}
-      <Group title="Integrations">
+      <Group title="Apps">
         <Row title="Rex" icon={state.rexIcon} detail="Show in Rex (⇧⌘E) goes to the Rex terminal working in a folder.">
           {state.rexInstalled ? (
             <Switch on={state.rexOn} label="Rex" onChange={(on) => call('setRexOn', on)} />

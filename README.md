@@ -38,7 +38,7 @@ opens another of its worktrees.
 ## Integrations
 
 Trike is a viewer on its own. The apps it works with are off until you turn them on in
-**Settings › General › Integrations**.
+**Settings › Integrations**.
 
 | | Works with | What it adds |
 | --- | --- | --- |
@@ -87,6 +87,7 @@ rex.bind("cmd+shift+e", "open_in_trike")
 | ⌘⇧F | Find in folder |
 | ⌘E | Read or edit a Markdown file |
 | ⇧⌘↩ | Focus: the file alone, full screen |
+| ⌥Z | Word wrap: long lines of code and diffs go on below |
 | ⌥⌘L | Switch light and dark |
 | ⌘= / ⌘- / ⌘0 | Zoom in, out, actual size |
 | ⌘1–9 | Switch between open items |

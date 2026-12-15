@@ -150,7 +150,17 @@ final class AppState {
             "codeFont": RexThemes.terminalFont() ?? NSNull(),
             "doop": Integrations.doop ?? NSNull(),
             "doopBox": DoopBox.isInstalled,
+            "wrap": WordWrap.on,
         ]
+    }
+}
+
+/// Long lines of code and diffs go on below rather than off to the right (⌥Z, as VS Code's);
+/// only how they show, the file stays as it is.
+enum WordWrap {
+    static var on: Bool {
+        get { UserDefaults.standard.bool(forKey: "wordWrap") }
+        set { UserDefaults.standard.set(newValue, forKey: "wordWrap") }
     }
 }
 

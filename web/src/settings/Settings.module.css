@@ -529,3 +529,8 @@
   white-space: nowrap;
   color: rgb(var(--super-text-tertiary));
 }
+
+/* The first page of another bunch, a gap above it as between Rex's. */
+.page.apart {
+  margin-top: 14px;
+}

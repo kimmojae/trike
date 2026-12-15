@@ -21,6 +21,10 @@ export type Settings = {
   markdownDefault: boolean
   /** /usr/local/bin/trike leads to this Trike. */
   commandInstalled: boolean
+  /** Trike opens when the user logs in. */
+  openAtLogin: boolean
+  /** Long lines of code and diffs wrap (⌥Z). */
+  wrap: boolean
   /** Doop's address as typed, kept while Doop is off. */
   doop: string | null
   doopOn: boolean
@@ -88,6 +92,8 @@ export type State = {
   doop: string | null
   /** Whether DoopBox, which runs Doop locally, is installed. */
   doopBox: boolean
+  /** Long lines of code and diffs wrap (⌥Z). */
+  wrap: boolean
   /** Web addresses that arrived before the page was ready (in `hello` only). */
   openWeb?: string[]
   /** The page's zoom, ⌘+ and ⌘- (in `hello` only; then the `zoom` event). */
@@ -184,6 +190,7 @@ async function standIn(name: string): Promise<unknown> {
         codeFont: null,
         doop: null,
         doopBox: false,
+        wrap: false,
       } satisfies State
     case 'commands':
       return [

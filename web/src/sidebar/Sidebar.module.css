@@ -129,6 +129,16 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The name's start, then its last part, which gives way when the row is short of room. */
+.branchName {
+  display: flex;
+}
+
+.branchFirst {
+  flex: none;
 }
 
 .divider {

@@ -43,9 +43,11 @@ const css = `
 const layout = { paddingTop: 0, paddingBottom: 0, gap: 0 }
 
 /** Every changed file of a repo, one after another, as on a GitHub pull request. */
-export function DiffView({ changes, diffStyle, light, target }: {
+export function DiffView({ changes, diffStyle, wrap, light, target }: {
   changes: Changes
   diffStyle: DiffStyle
+  /** Long lines go on below (⌥Z). */
+  wrap: boolean
   /** The Rex theme is a light one. */
   light: boolean
   /** The file to scroll to; a new object scrolls again to the same file. */
@@ -80,7 +82,7 @@ export function DiffView({ changes, diffStyle, light, target }: {
       searchOptions: { disableShortcuts: true },
       stickyHeaders: true,
       layout,
-      overflow: 'scroll' as const,
+      overflow: wrap ? ('wrap' as const) : ('scroll' as const),
       // Showing more lines around a change needs both whole files.
       loadDiffFiles: async (fileDiff: FileDiffMetadata) => {
         const oldName = fileDiff.prevName ?? fileDiff.name
@@ -94,7 +96,7 @@ export function DiffView({ changes, diffStyle, light, target }: {
         }
       },
     }),
-    [top, diffStyle, light],
+    [top, diffStyle, wrap, light],
   )
 
   useEffect(() => {

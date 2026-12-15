@@ -130,7 +130,7 @@ export function Sidebar({ items, selected, home, tree, panel, onToggle, onCollap
                 <span
                   className={menu?.path === item.path ? `${styles.branch} ${styles.open}` : styles.branch}
                   role="button"
-                  title="Switch Branch"
+                  title={`Switch Branch: ${item.branch}`}
                   onClick={(event) => {
                     event.stopPropagation()
                     // Under the whole row, as wide as it.
@@ -139,12 +139,12 @@ export function Sidebar({ items, selected, home, tree, panel, onToggle, onCollap
                   }}
                 >
                   <GitBranch size={11} strokeWidth={1.5} />
-                  <span>{item.branch}</span>
+                  <BranchName name={item.branch} />
                 </span>
               ) : (
-                <span className={`${styles.branch} ${styles.quiet}`}>
+                <span className={`${styles.branch} ${styles.quiet}`} title={item.branch}>
                   <GitBranch size={11} strokeWidth={1.5} />
-                  <span>{item.branch}</span>
+                  <BranchName name={item.branch} />
                 </span>
               ))}
           </button>
@@ -194,5 +194,19 @@ export function Sidebar({ items, selected, home, tree, panel, onToggle, onCollap
         </>
       )}
     </>
+  )
+}
+
+/** A branch's name with its middle cut, as git apps show a long one: what it is (feat/) and
+    which one (the last part) stay, `feat/…/ocr-mcp-tools`; the tooltip has it whole. */
+function BranchName({ name }: { name: string }) {
+  const parts = name.split('/')
+  if (parts.length < 2) return <span className={styles.branchName}>{name}</span>
+  const first = parts.length > 2 ? `${parts[0]}/…/` : `${parts[0]}/`
+  return (
+    <span className={styles.branchName}>
+      <span className={styles.branchFirst}>{first}</span>
+      <span>{parts[parts.length - 1]}</span>
+    </span>
   )
 }

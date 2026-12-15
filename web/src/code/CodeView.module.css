@@ -36,6 +36,13 @@
   padding-right: 24px;
 }
 
+/* Word wrap (⌥Z): a long line goes on below, under its own text rather than the numbers. */
+:global(html[data-wrap]) .text {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* Focus mode: the code in the middle of the screen. */
 :global(html[data-focus]) .code {
   max-width: 1040px;

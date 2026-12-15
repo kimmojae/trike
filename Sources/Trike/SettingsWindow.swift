@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 import WebKit
 
 /// The Settings window (⌘,): the same web page as the main window, opened with `?settings`,
@@ -78,6 +79,8 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
             "editor": orNull(Editors.preferred?.id),
             "markdownDefault": (NSApp.delegate as? AppDelegate)?.isMarkdownDefault ?? false,
             "commandInstalled": CommandLineTool.isInstalled,
+            "openAtLogin": SMAppService.mainApp.status == .enabled,
+            "wrap": WordWrap.on,
             "doop": orNull(Integrations.doopURL),
             "doopOn": Integrations.doopOn,
             "rexOn": Integrations.rexOn,
@@ -160,6 +163,11 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
             onDoopChange?()
             refresh()
             return (nil, nil)
+        case "setWrap":
+            WordWrap.on = args as? Bool ?? false
+            onEditorChange?()
+            refresh()
+            return (nil, nil)
         case "setRexOn":
             Integrations.rexOn = args as? Bool ?? false
             refresh()
@@ -169,6 +177,22 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
                 let alert = NSAlert()
                 alert.messageText = "The trike command couldn't be installed"
                 alert.informativeText = error
+                alert.beginSheetModal(for: window) { _ in }
+            }
+            refresh()
+            return (nil, nil)
+        case "setOpenAtLogin":
+            // Trike opens with the Mac as a login item, listed in System Settings › General.
+            do {
+                if args as? Bool ?? false {
+                    try SMAppService.mainApp.register()
+                } else {
+                    try await SMAppService.mainApp.unregister()
+                }
+            } catch {
+                let alert = NSAlert()
+                alert.messageText = "Open at Login couldn't be changed"
+                alert.informativeText = error.localizedDescription
                 alert.beginSheetModal(for: window) { _ in }
             }
             refresh()

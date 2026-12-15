@@ -128,6 +128,7 @@ export function MarkdownView({ path, text, onOpenFile, toc: withToc = true, onTa
                 key={h.id}
                 className={h.id === current ? `${styles.tocItem} ${styles.on}` : styles.tocItem}
                 style={{ paddingLeft: 10 + (h.level - top) * 12 }}
+                title={h.text}
                 onClick={() => scrollTo(h.id)}
               >
                 {h.text}

@@ -53,6 +53,7 @@ export function App() {
     codeFont: null,
     doop: null,
     doopBox: false,
+    wrap: false,
   })
   // ⌘P's palette is open, or ⇧⌘P's, which starts on the menu's commands.
   const [palette, setPalette] = useState<'files' | 'commands' | 'recent' | null>(null)
@@ -197,6 +198,11 @@ export function App() {
     if (!root || !path.startsWith(root + '/')) return void call('openFile', path)
     updateTree((t) => show(expandTo(t, root, path), path, false))
   }
+
+  // Word wrap (⌥Z) is read by the code view's styles.
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-wrap', state.wrap)
+  }, [state.wrap])
 
   const wasFocus = useRef(false)
   useEffect(() => {
@@ -510,6 +516,7 @@ export function App() {
               <DiffView
                 changes={changes}
                 diffStyle={diffStyle}
+                wrap={state.wrap}
                 light={state.theme?.appearance === 'light'}
                 target={diffTarget}
               />
