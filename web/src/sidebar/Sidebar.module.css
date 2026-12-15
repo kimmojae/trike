@@ -1,9 +1,19 @@
 /* OpenItems and RepoChip in the Doop design. */
+/* Five items at most, so the tree keeps its room; more scroll here. The 2px above and below
+   keep a drop line at either end from being cut off. */
 .items {
+  flex: none;
+  max-height: calc(5 * 28px + 4 * 2px + 4px);
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 0 8px;
+  padding: 2px 8px;
+  margin: -2px 0;
+  overflow-y: auto;
+}
+
+.items > * {
+  flex: none;
 }
 
 .item {
@@ -19,6 +29,31 @@
   font-weight: 500;
   text-align: left;
   color: rgb(var(--super-text-secondary));
+}
+
+/* Where a dragged item would land: a line in the gap above it, or below the last. */
+.item {
+  position: relative;
+}
+
+.dropBefore::before,
+.dropAfter::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--super-accent);
+  pointer-events: none;
+}
+
+.dropBefore::before {
+  top: -2px;
+}
+
+.dropAfter::after {
+  bottom: -2px;
 }
 
 .item:hover {

@@ -110,6 +110,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         settings.show()
     }
 
+    @objc func showAbout(_ sender: Any?) {
+        AboutWindow.show()
+    }
+
     @objc func toggleTrikeSidebar(_ sender: Any?) {
         mainWindow?.toggleSidebar()
     }
@@ -213,11 +217,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             item.keyEquivalentModifierMask = mods
             return item
         }
+        // As Rex's: About, Settings, Services, hiding, Quit.
+        let settings = item("Settings…", #selector(showSettings(_:)), ",")
+        settings.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
+        let services = NSMenuItem(title: "Services", action: nil, keyEquivalent: "")
+        services.submenu = NSMenu(title: "Services")
+        NSApp.servicesMenu = services.submenu
         add("Trike", [
-            item("Settings…", #selector(showSettings(_:)), ","),
+            item("About Trike", #selector(showAbout(_:)), ""),
+            .separator(),
+            settings,
+            .separator(),
+            services,
             .separator(),
             item("Hide Trike", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
+            item("Show All", #selector(NSApplication.unhideAllApplications(_:)), ""),
             .separator(),
             item("Quit Trike", #selector(NSApplication.terminate(_:)), "q"),
         ])

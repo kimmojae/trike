@@ -306,6 +306,12 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
             guard let path = args as? String else { return (nil, "closeItem needs a path") }
             state.close(path)
             return (nil, nil)
+        case "moveItem":
+            // An open item dragged to another place in the sidebar's list.
+            guard let a = args as? [String: Any], let path = a["path"] as? String, let index = a["index"] as? Int
+            else { return (nil, "moveItem needs a path and an index") }
+            state.move(path, to: index)
+            return (nil, nil)
         case "closeWindow":
             window.performClose(nil)
             return (nil, nil)

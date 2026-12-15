@@ -86,6 +86,16 @@ final class AppState {
         changed()
     }
 
+    /// Moves an item to `index` in the list, as it was before the move: dragged into place.
+    func move(_ path: String, to index: Int) {
+        guard let from = items.firstIndex(where: { $0.url.path == path }) else { return }
+        let to = min(max(index, 0), items.count)
+        guard to != from && to != from + 1 else { return }
+        let item = items.remove(at: from)
+        items.insert(item, at: to > from ? to - 1 : to)
+        changed()
+    }
+
     func select(_ path: String) {
         guard let item = items.first(where: { $0.url.path == path }) else { return }
         selected = item.url
