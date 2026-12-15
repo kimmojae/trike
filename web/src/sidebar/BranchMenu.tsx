@@ -97,8 +97,12 @@ export function BranchMenu({ path, anchor, home, onClose }: {
     )
   }
 
+  const outside = (event: React.PointerEvent) => event.target === event.currentTarget && onClose()
+  // Shown once the branches are read, so it opens at its size instead of growing into it.
+  if (!list) return <div className={styles.backdrop} onPointerDown={outside} />
+
   return (
-    <div className={styles.backdrop} onPointerDown={(event) => event.target === event.currentTarget && onClose()}>
+    <div className={styles.backdrop} onPointerDown={outside}>
       <div ref={box} className={styles.menu} style={{ top: anchor.bottom + 4, left, width }} tabIndex={-1} onKeyDown={onKeyDown}>
         {filtering && (
           <label className={styles.search}>
@@ -120,7 +124,7 @@ export function BranchMenu({ path, anchor, home, onClose }: {
               {worktrees.map(item)}
             </>
           )}
-          {list && !rows.length && <div className={styles.empty}>No branch matches.</div>}
+          {!rows.length && <div className={styles.empty}>No branch matches.</div>}
         </div>
         {problem && <div className={styles.problem}>{problem}</div>}
       </div>

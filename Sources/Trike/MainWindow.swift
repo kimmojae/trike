@@ -335,6 +335,11 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         case "branches":
             guard let path = args as? String else { return (nil, "branches needs a path") }
             return (await Task.detached { Git.branches(at: URL(filePath: path)) }.value?.json, nil)
+        case "github":
+            // The header's GitHub button: the branch's page when it has been pushed, else the repo's.
+            guard let path = args as? String else { return (nil, "github needs a path") }
+            let page = await Task.detached { GitHub.page(at: URL(filePath: path))?.absoluteString }.value
+            return (page, nil)
         case "switchBranch":
             // A branch picked in an item's branch menu: checked out in its folder.
             guard let a = args as? [String: Any], let path = a["path"] as? String, let branch = a["branch"] as? String

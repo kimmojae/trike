@@ -157,15 +157,6 @@
   gap: 8px;
 }
 
-/* A folder with no file picked: the logo before its name. */
-.titleLogo {
-  width: 18px;
-  height: 18px;
-  filter: grayscale(1);
-  opacity: 0.7;
-  -webkit-user-drag: none;
-}
-
 /* The controls at the right of the header: the view of the file or diff, then the mode. */
 .actions {
   margin-left: auto;
@@ -188,10 +179,20 @@
 
 /* An app's own icon (the editor's, Finder's), its margin cut away by the shell, a little
    larger than the line icons beside it so it looks as large. */
+/* An app's icon in grey, quiet beside the header's other buttons as GitHub's mark is; in its
+   own colours while hovered. */
 .appIcon {
   width: 17px;
   height: 17px;
   border-radius: 4px;
+  filter: grayscale(1);
+  opacity: 0.7;
+  transition: filter 0.15s, opacity 0.15s;
+}
+
+button:hover > .appIcon {
+  filter: none;
+  opacity: 1;
 }
 
 /* The number of changes beside the Changes icon, so the icon stays whole. */

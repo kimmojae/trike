@@ -17,6 +17,22 @@
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.3);
   font-size: 13px;
   color: rgb(var(--super-text));
+  transform-origin: top center;
+  animation: open 0.14s ease-out;
+}
+
+/* Out from under the row, as a macOS menu opens. */
+@keyframes open {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu {
+    animation: none;
+  }
 }
 
 .menu:focus {
