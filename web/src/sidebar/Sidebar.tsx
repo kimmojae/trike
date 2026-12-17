@@ -26,8 +26,11 @@ export type TreeState = {
 export const tilde = (path: string, home: string) => (path.startsWith(home + '/') ? '~' + path.slice(home.length) : path)
 
 /** Everything open in the window, Rex-session style, then the picked folder's tree. */
-export function Sidebar({ items, selected, home, tree, panel, onToggle, onCollapse, onOpen, onPin, onCreated, onMoved, onRemoved }: {
+export function Sidebar({ items, allItems, selected, home, tree, panel, onToggle, onCollapse, onOpen, onPin, onCreated, onMoved, onRemoved }: {
+  /** The items shown: all of them, or the work folder's alone. */
   items: Item[]
+  /** All the items, for where a dragged one lands among them. */
+  allItems: Item[]
   home: string
   selected: Item | null
   tree: TreeState | null
@@ -51,9 +54,16 @@ export function Sidebar({ items, selected, home, tree, panel, onToggle, onCollap
   // The picked item scrolled into view when the list is longer than its room (⌘1–9, a folder
   // opened from elsewhere).
   const list = useRef<HTMLDivElement>(null)
+  // The list alone scrolls: scrollIntoView would scroll the sidebar too, sideways to a space
+  // sliding in from the right.
   useEffect(() => {
-    const index = selected ? items.indexOf(selected) : -1
-    list.current?.children[index]?.scrollIntoView({ block: 'nearest' })
+    const el = list.current
+    const row = el?.children[selected ? items.indexOf(selected) : -1] as HTMLElement | undefined
+    if (!el || !row) return
+    const r = row.getBoundingClientRect()
+    const box = el.getBoundingClientRect()
+    if (r.top < box.top) el.scrollTop -= box.top - r.top
+    else if (r.bottom > box.top + el.clientHeight) el.scrollTop += r.bottom - box.top - el.clientHeight
   }, [selected, items])
   // The gap nearest the pointer: before the first item whose middle is below it.
   const gapAt = (event: DragEvent) => {
@@ -85,7 +95,10 @@ export function Sidebar({ items, selected, home, tree, panel, onToggle, onCollap
           const path = event.dataTransfer.getData(ITEM_TYPE)
           if (!path) return
           event.preventDefault()
-          call('moveItem', { path, index: gapAt(event) })
+          // A gap of the items shown, as a place among all of them.
+          const at = gapAt(event)
+          const index = at < items.length ? allItems.indexOf(items[at]) : allItems.indexOf(items[items.length - 1]) + 1
+          call('moveItem', { path, index })
           dragged.current = null
           setGap(null)
         }}

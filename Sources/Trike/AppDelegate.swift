@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = Self.menu()
+        Self.updateSpacesMenu()
         Appearance.apply()
     }
 
@@ -102,12 +103,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     /// ⌘,: one Settings window, made the first time.
     @objc func showSettings(_ sender: Any?) {
+        showSettings(page: nil)
+    }
+
+    /// The Settings window at `page`, such as spaces from the sidebar's spaces menu.
+    func showSettings(page: String?) {
         let settings = settingsWindow ?? SettingsWindow()
         settings.onThemeChange = { [weak self] in self?.mainWindow?.refreshTheme() }
-        settings.onEditorChange = { [weak self] in self?.mainWindow?.refreshState() }
+        settings.onEditorChange = { [weak self] in
+            self?.mainWindow?.refreshState()
+            Self.updateSpacesMenu()
+        }
         settings.onDoopChange = { [weak self] in self?.mainWindow?.refreshState() }
         settingsWindow = settings
-        settings.show()
+        settings.show(page: page)
+    }
+
+    /// ⌃1–9, as Aside's: the sidebar's spaces in order, Default first.
+    @objc func goToSpace(_ sender: NSMenuItem) {
+        mainWindow?.send("goToSpace", sender.tag)
+    }
+
+    /// View › Spaces: one item for each space with its key, there once Settings has a space.
+    private static let spacesItem = NSMenuItem(title: "Spaces", action: nil, keyEquivalent: "")
+
+    static func updateSpacesMenu() {
+        let menu = NSMenu(title: "Spaces")
+        let names = Spaces.names
+        for (index, name) in names.prefix(9).enumerated() {
+            let item = NSMenuItem(title: name, action: #selector(AppDelegate.goToSpace(_:)), keyEquivalent: String(index + 1))
+            item.keyEquivalentModifierMask = .control
+            item.tag = index
+            menu.addItem(item)
+        }
+        spacesItem.submenu = menu
+        spacesItem.isHidden = names.count < 2
     }
 
     @objc func showAbout(_ sender: Any?) {
@@ -286,6 +316,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             item("Zoom Out", #selector(zoomOut(_:)), "-"),
             .separator(),
             item("Toggle Sidebar", #selector(toggleTrikeSidebar(_:)), "s", [.command, .control]),
+            spacesItem,
             .separator(),
             // ⌃⌘F, and fn-F through it; AppKit names it Exit Full Screen while in full screen.
             item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),

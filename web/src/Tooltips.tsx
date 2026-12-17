@@ -21,6 +21,7 @@ export function Tooltips() {
   const [tip, setTip] = useState<Tip | null>(null)
   const box = useRef<HTMLDivElement>(null)
   const [left, setLeft] = useState(0)
+  const [top, setTop] = useState(0)
 
   useEffect(() => {
     let current: Element | null = null
@@ -68,17 +69,19 @@ export function Tooltips() {
     }
   }, [])
 
-  // Centred under the button, kept inside the window.
+  // Centred under the button, kept inside the window; above it when there's no room below, as
+  // for the space dots at the sidebar's foot.
   useLayoutEffect(() => {
     if (!tip || !box.current) return
-    const width = box.current.offsetWidth
+    const { offsetWidth: width, offsetHeight: height } = box.current
     const centre = tip.rect.left + tip.rect.width / 2
     setLeft(Math.max(6, Math.min(centre - width / 2, window.innerWidth - width - 6)))
+    setTop(tip.rect.bottom + 4 + height > window.innerHeight - 6 ? tip.rect.top - 4 - height : tip.rect.bottom + 4)
   }, [tip])
 
   if (!tip) return null
   return (
-    <div ref={box} className={styles.tip} style={{ left, top: tip.rect.bottom + 4 }} role="tooltip">
+    <div ref={box} className={styles.tip} style={{ left, top }} role="tooltip">
       {tip.text}
       {tip.key && <kbd>{tip.key}</kbd>}
     </div>

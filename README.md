@@ -91,6 +91,7 @@ rex.bind("cmd+shift+e", "open_in_trike")
 | ⌥⌘L | Switch light and dark |
 | ⌘= / ⌘- / ⌘0 | Zoom in, out, actual size |
 | ⌘1–9 | Switch between open items |
+| ⌃1–9 | Switch spaces (Settings › Spaces) |
 | ⌘← | Fold the tree |
 | ⌃⌘S | Toggle the sidebar |
 | ⌘, | Settings |

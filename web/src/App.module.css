@@ -93,9 +93,10 @@
   color: rgb(var(--super-text-secondary));
 }
 
+/* 15px: the symbol is drawn with its own margin, so this shows it as large as Rex's buttons do. */
 .titleButton > span {
-  width: calc(14px / var(--zoom, 1)) !important;
-  height: calc(14px / var(--zoom, 1)) !important;
+  width: calc(15px / var(--zoom, 1)) !important;
+  height: calc(15px / var(--zoom, 1)) !important;
 }
 
 /* The folded sidebar is 6px wide: the buttons would peek out of its edge. */
@@ -106,6 +107,100 @@
 .titleButton:hover {
   background: var(--super-hover);
   color: rgb(var(--super-text));
+}
+
+/* The spaces side by side as a swipe drags them, as Arc's: the one shown, and the one beside it
+   (`data-peek`) just off either edge, all moved together. */
+.spaceTrack {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.space {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.space[data-peek] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.space[data-peek='next'] {
+  transform: translateX(100%);
+}
+
+.space[data-peek='previous'] {
+  transform: translateX(-100%);
+}
+
+/* The spaces at the sidebar's foot, as Arc's: the shown one's symbol and menu at the left, the
+   dots in the middle (the one shown brighter), each a button with the titlebar's hover. */
+.spaces {
+  flex: none;
+  height: 44px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 0 10px;
+}
+
+.spaceIcon {
+  justify-self: start;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px 0 5px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: rgb(var(--super-text-tertiary));
+}
+
+.spaceIcon:hover {
+  background: var(--super-hover);
+  color: rgb(var(--super-text-secondary));
+}
+
+.dots {
+  display: flex;
+  gap: 2px;
+}
+
+.dots button {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+}
+
+.dots button::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(var(--super-text-tertiary));
+  opacity: 0.6;
+}
+
+.dots button:hover {
+  background: var(--super-hover);
+}
+
+.dots button.on::after {
+  background: rgb(var(--super-text));
+  opacity: 1;
 }
 
 .card {
@@ -177,13 +272,19 @@
   gap: 2px;
 }
 
+/* Lucide's 14px draws its lines about 11.7px across, as large as the sidebar's ⌘ and + beside
+   the traffic lights, which are as Rex's. */
+.segmented button > svg:not([data-mark]) {
+  width: 14px;
+  height: 14px;
+}
+
 /* An app's own icon (the editor's, Finder's), its margin cut away by the shell, a little
-   larger than the line icons beside it so it looks as large. */
-/* An app's icon in grey, quiet beside the header's other buttons as GitHub's mark is; in its
-   own colours while hovered. */
+   larger than the line icons beside it so it looks as large; in grey, quiet as GitHub's mark
+   is, and in its own colours while hovered. */
 .appIcon {
-  width: 17px;
-  height: 17px;
+  width: 15px;
+  height: 15px;
   border-radius: 4px;
   filter: grayscale(1);
   opacity: 0.7;

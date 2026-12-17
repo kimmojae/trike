@@ -151,8 +151,57 @@ final class AppState {
             "doop": Integrations.doop ?? NSNull(),
             "doopBox": DoopBox.isInstalled,
             "wrap": WordWrap.on,
+            "spaces": Spaces.all.map(\.json),
+            "defaultSpace": Spaces.fallbackJSON,
         ]
     }
+}
+
+/// Spaces, as Arc's: the sidebar shows the open items of one at a time, picked by the dots at its
+/// foot or a swipe. Each is named and holds the items inside its folder, such as Work for
+/// ~/Dev/Work; the rest are in Default.
+enum Spaces {
+    struct Space {
+        var name: String
+        var folder: String
+        /// An SF Symbol's name, which the sidebar's foot shows while the space is.
+        var icon: String
+
+        var json: [String: Any] { ["name": name, "folder": folder, "icon": icon] }
+    }
+
+    private static let key = "spaces"
+    static let defaultIcon = "folder"
+
+    static var all: [Space] {
+        get {
+            (UserDefaults.standard.array(forKey: key) as? [[String: String]] ?? []).compactMap { entry in
+                guard let name = entry["name"], let folder = entry["folder"] else { return nil }
+                return Space(name: name, folder: folder, icon: entry["icon"] ?? defaultIcon)
+            }
+        }
+        set {
+            UserDefaults.standard.set(newValue.map { ["name": $0.name, "folder": $0.folder, "icon": $0.icon] }, forKey: key)
+        }
+    }
+
+    /// The space of the open items in no other's folder, named Default with Trike's mark until
+    /// renamed; nil once removed, when the first space holds them.
+    static var fallback: (name: String, icon: String)? {
+        get {
+            let entry = UserDefaults.standard.dictionary(forKey: "defaultSpace") as? [String: String] ?? [:]
+            if entry["removed"] != nil { return nil }
+            return (entry["name"] ?? "Default", entry["icon"] ?? "trike")
+        }
+        set {
+            UserDefaults.standard.set(newValue.map { ["name": $0.name, "icon": $0.icon] } ?? ["removed": "1"], forKey: "defaultSpace")
+        }
+    }
+
+    /// Every space in the sidebar's order: Default first, if there, then the rest.
+    static var names: [String] { (fallback.map { [$0.name] } ?? []) + all.map(\.name) }
+
+    static var fallbackJSON: Any { fallback.map { ["name": $0.name, "icon": $0.icon] } ?? NSNull() }
 }
 
 /// Long lines of code and diffs go on below rather than off to the right (⌥Z, as VS Code's);

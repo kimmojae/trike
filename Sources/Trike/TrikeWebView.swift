@@ -31,6 +31,22 @@ final class TrikeWebView: WKWebView {
         }
     }
 
+    // MARK: Swipes
+
+    /// Tells the page when the fingers touch the trackpad to scroll and when they lift, which a
+    /// wheel event doesn't say: a swipe between the sidebar's spaces settles only once they lift,
+    /// and the coasting after it is no part of it.
+    override func scrollWheel(with event: NSEvent) {
+        super.scrollWheel(with: event)
+        let phase: String? = switch event.phase {
+        case .began: "began"
+        case .ended, .cancelled: "ended"
+        default: nil
+        }
+        guard let phase else { return }
+        callAsyncJavaScript("window.trike?.emit('swipe', phase)", arguments: ["phase": phase], in: nil, in: .page)
+    }
+
     // MARK: Files dropped on the window
 
     /// Files and folders dropped on the window, with where in the page: the page puts them in

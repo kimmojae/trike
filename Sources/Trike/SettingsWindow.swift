@@ -53,10 +53,21 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
         if let url = components?.url { webView.load(URLRequest(url: url)) }
     }
 
-    func show() {
+    /// Shows the window, at `page` (general, spaces, …) when one is named.
+    func show(page: String? = nil) {
+        if let page {
+            if pageReady {
+                webView.callAsyncJavaScript("window.trike.emit('openPage', page)", arguments: ["page": page], in: nil, in: .page)
+            } else {
+                pendingPage = page
+            }
+        }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
     }
+
+    /// A page asked for before the page was ready, for `hello` to answer with.
+    private var pendingPage: String?
 
     /// Sends the themes again: the appearance changed, or Rex's theme may have.
     func refresh() {
@@ -81,6 +92,9 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
             "commandInstalled": CommandLineTool.isInstalled,
             "openAtLogin": SMAppService.mainApp.status == .enabled,
             "wrap": WordWrap.on,
+            "spaces": Spaces.all.map(\.json),
+            "defaultSpace": Spaces.fallbackJSON,
+            "home": NSHomeDirectory(),
             "doop": orNull(Integrations.doopURL),
             "doopOn": Integrations.doopOn,
             "rexOn": Integrations.rexOn,
@@ -126,7 +140,10 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
         switch name {
         case "hello":
             pageReady = true
-            return (snapshot, nil)
+            var first = snapshot
+            first["openPage"] = pendingPage ?? NSNull()
+            pendingPage = nil
+            return (first, nil)
         case "setTheme":
             // An id, or null to follow Rex again.
             guard let a = args as? [String: Any], let appearance = a["appearance"] as? String
@@ -161,6 +178,77 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
         case "setDoopOn":
             Integrations.doopOn = args as? Bool ?? false
             onDoopChange?()
+            refresh()
+            return (nil, nil)
+        case "addSpace", "chooseSpaceFolder":
+            // A folder for a new space, named after it, or another folder for space `args`.
+            let index = args as? Int
+            let panel = NSOpenPanel()
+            panel.canChooseFiles = false
+            panel.canChooseDirectories = true
+            panel.prompt = "Choose"
+            guard await panel.beginSheetModal(for: window) == .OK, let url = panel.url else { return (nil, nil) }
+            let folder = url.standardizedFileURL.path
+            var spaces = Spaces.all
+            if let index, spaces.indices.contains(index) {
+                spaces[index].folder = folder
+            } else {
+                spaces.append(.init(name: url.lastPathComponent, folder: folder, icon: Spaces.defaultIcon))
+            }
+            Spaces.all = spaces
+            onEditorChange?()
+            refresh()
+            return (nil, nil)
+        case "renameSpace":
+            // Space `index`, or Default with no index.
+            guard let a = args as? [String: Any],
+                  let name = (a["name"] as? String)?.trimmingCharacters(in: .whitespaces), !name.isEmpty
+            else { return (nil, nil) }
+            if let index = a["index"] as? Int {
+                var spaces = Spaces.all
+                guard spaces.indices.contains(index) else { return (nil, nil) }
+                spaces[index].name = name
+                Spaces.all = spaces
+            } else if let fallback = Spaces.fallback {
+                Spaces.fallback = (name, fallback.icon)
+            }
+            onEditorChange?()
+            refresh()
+            return (nil, nil)
+        case "setSpaceIcon":
+            // An SF Symbol for space `index`, or for Default with no index; or Trike's mark.
+            // Only a name macOS has a symbol for: one typed wrong would show nothing.
+            guard let a = args as? [String: Any], let icon = a["icon"] as? String,
+                  icon == "trike" || NSImage(systemSymbolName: icon, accessibilityDescription: nil) != nil
+            else { return (nil, nil) }
+            if let index = a["index"] as? Int {
+                var spaces = Spaces.all
+                guard spaces.indices.contains(index) else { return (nil, nil) }
+                spaces[index].icon = icon
+                Spaces.all = spaces
+            } else if let fallback = Spaces.fallback {
+                Spaces.fallback = (fallback.name, icon)
+            }
+            onEditorChange?()
+            refresh()
+            return (nil, nil)
+        case "removeSpace":
+            // Space `index`, or Default with none; one space always stays.
+            guard Spaces.names.count > 1 else { return (nil, nil) }
+            if let index = args as? Int {
+                var spaces = Spaces.all
+                guard spaces.indices.contains(index) else { return (nil, nil) }
+                spaces.remove(at: index)
+                Spaces.all = spaces
+            } else {
+                Spaces.fallback = nil
+            }
+            onEditorChange?()
+            refresh()
+            return (nil, nil)
+        case "addDefaultSpace":
+            Spaces.fallback = ("Default", "trike")
+            onEditorChange?()
             refresh()
             return (nil, nil)
         case "setWrap":

@@ -315,6 +315,10 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         case "closeWindow":
             window.performClose(nil)
             return (nil, nil)
+        case "showSettings":
+            // A page of it, such as "spaces", or none.
+            (NSApp.delegate as? AppDelegate)?.showSettings(page: args as? String)
+            return (nil, nil)
         case "openPanel":
             let only = args as? String
             (NSApp.delegate as? AppDelegate)?.openPanel(files: only != "folder", folders: only != "file")

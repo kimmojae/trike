@@ -534,3 +534,220 @@
 .page.apart {
   margin-top: 14px;
 }
+
+/* Buttons side by side at the right of a row. */
+.buttons {
+  flex: none;
+  display: flex;
+  gap: 6px;
+}
+
+.buttons .field {
+  width: 120px;
+}
+
+/* A page's few words before its groups. */
+.intro {
+  margin: 0 12px 18px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: rgb(var(--super-text-secondary));
+}
+
+/* A space: its emoji tile, its name over its folder, then its buttons. */
+.space {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+
+.space + .space {
+  border-top: 1px solid var(--super-selected);
+}
+
+.spaceText {
+  flex: 1;
+  min-width: 0;
+}
+
+.spaceText .rowDetail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The symbol in a rounded tile, as an app's icon sits; a click opens the symbols to pick. */
+.symbolTile {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: var(--super-selected);
+  color: rgb(var(--super-text));
+}
+
+.symbolTile:hover {
+  background: rgb(var(--super-border));
+}
+
+.pickerBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+
+/* The symbols in a grid under a field to find one, in a popover as the branch menu is drawn. */
+.picker {
+  position: fixed;
+  width: max-content;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid rgb(var(--super-border));
+  border-radius: 10px;
+  background: rgb(var(--super-raised));
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.3);
+  animation: picker-open 0.14s ease-out;
+}
+
+.pickerSearch {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: rgb(var(--super-pane));
+  color: rgb(var(--super-text-tertiary));
+}
+
+.pickerSearch input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  color: rgb(var(--super-text));
+  user-select: text;
+}
+
+.pickerGrid {
+  max-height: 264px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  /* Room for the scroll bar beside the eighth column, not over it. */
+  scrollbar-gutter: stable;
+  display: grid;
+  grid-template-columns: repeat(8, 32px);
+  gap: 2px;
+}
+
+.pickerNone {
+  grid-column: 1 / -1;
+  margin: 8px 4px;
+  font-size: 12px;
+  color: rgb(var(--super-text-tertiary));
+}
+
+@keyframes picker-open {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+.pick {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: rgb(var(--super-text-secondary));
+}
+
+.pick:hover {
+  background: var(--super-hover);
+  color: rgb(var(--super-text));
+}
+
+.pick.on {
+  background: var(--super-selected);
+  color: var(--super-accent);
+}
+
+/* The name as a title that is a field: plain until hovered or edited. */
+.nameField {
+  width: 100%;
+  max-width: 260px;
+  height: 22px;
+  margin: 0 0 0 -6px;
+  padding: 0 6px;
+  border: 0;
+  outline: 0;
+  border-radius: 5px;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: rgb(var(--super-text));
+  caret-color: var(--super-accent);
+}
+
+.nameField:hover {
+  background: var(--super-hover);
+}
+
+.nameField:focus {
+  background: var(--super-selected);
+}
+
+/* Round icon buttons at a row's right, as Rex's. */
+.iconButton {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: rgb(var(--super-text-tertiary));
+}
+
+.iconButton:hover {
+  background: var(--super-hover);
+  color: rgb(var(--super-text));
+}
+
+/* The list's last line: another space. */
+.addSpace {
+  width: 100%;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border: 0;
+  border-top: 1px solid var(--super-selected);
+  border-radius: 0 0 12px 12px;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--super-accent);
+}
+
+.addSpace:hover {
+  background: var(--super-hover);
+}

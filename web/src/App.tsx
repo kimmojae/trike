@@ -1,18 +1,20 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { call, on, type State } from './bridge'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { call, on, type Item, type State } from './bridge'
 import { FilePane, isMarkdown, isRendered, type View } from './FilePane'
-import { nameOf, Sidebar, type TreeState } from './sidebar/Sidebar'
+import { nameOf, Sidebar, tilde, type TreeState } from './sidebar/Sidebar'
+import { SpaceMenu } from './sidebar/SpaceMenu'
 import { close, emptyTree, expandTo, moved, removed, savedTrees, show, toggle } from './sidebar/treeState'
 import { useSidebar } from './sidebar/useSidebar'
 import { Tabs } from './Tabs'
 import { SFSymbol } from './SFSymbol'
 import {
   BookOpen as ReadIcon,
+  ChevronDown,
   Code as CodeIcon,
   Columns2 as SplitIcon,
   ExternalLink as ExternalIcon,
   Eye as EyeIcon,
-  File as FileIcon,
+  Files as FilesIcon,
   GitBranch as BranchIcon,
   Globe as GlobeIcon,
   Palette as DesignIcon,
@@ -54,6 +56,8 @@ export function App() {
     doop: null,
     doopBox: false,
     wrap: false,
+    spaces: [],
+    defaultSpace: { name: 'Default', icon: 'trike' },
   })
   // ⌘P's palette is open, or ⇧⌘P's, which starts on the menu's commands.
   const [palette, setPalette] = useState<'files' | 'commands' | 'recent' | null>(null)
@@ -143,6 +147,123 @@ export function App() {
 
   const { items } = state
   const selected = items.find((item) => item.path === state.selected) ?? null
+  // Spaces, as Arc's: Default, then those set in Settings, each holding the open items inside
+  // its folder (the deepest that has one); the sidebar shows one at a time. The items in no
+  // space's folder are Default's, or the first space's once Default is removed.
+  const spaces: { name: string; folder: string | null; icon: string }[] = [
+    ...(state.defaultSpace ? [{ ...state.defaultSpace, folder: null }] : []),
+    ...state.spaces,
+  ]
+  const spaceOf = (path: string) => {
+    let best = 0
+    let depth = -1
+    spaces.forEach((s, i) => {
+      if (s.folder && (path === s.folder || path.startsWith(s.folder + '/')) && s.folder.length > depth) {
+        best = i
+        depth = s.folder.length
+      }
+    })
+    return best
+  }
+  const [spaceName, setSpaceName] = useStored('space', '')
+  const space = Math.max(0, spaces.findIndex((s) => s.name === spaceName))
+  const shownItems = spaces.length > 1 ? items.filter((item) => spaceOf(item.path) === space) : items
+  // The item each space showed last, to go back to.
+  const last = useRef<Record<string, string>>({})
+  if (selected) last.current[spaces[spaceOf(selected.path)].name] = selected.path
+  // An item of another space picked (Rex's ⇧⌘E, ⌘O, or going to a space): that space, so it
+  // shows. Before the frame is drawn, so the sidebar never shows one space with another's tree.
+  useLayoutEffect(() => {
+    if (state.selected) setSpaceName(spaces[spaceOf(state.selected)].name)
+  }, [state.selected, state.spaces])
+  const goToSpace = (index: number) => {
+    const next = spaces[index]
+    if (!next || index === space) return
+    // The item it showed last, or its first, so the card shows one of them; the space changes
+    // once that's picked, both at once. One with no items changes now.
+    const pick = items.find((item) => item.path === last.current[next.name]) ?? items.find((item) => spaceOf(item.path) === index)
+    if (pick) call('select', pick.path)
+    else setSpaceName(next.name)
+  }
+  // A two-finger swipe across the sidebar drags the spaces as Arc's: the one shown follows the
+  // fingers with the next beside it, and once they lift it goes on to that one if dragged
+  // far enough, else springs back. Only a clearly sideways swipe starts it, so scrolling the
+  // tree doesn't.
+  const track = useRef<HTMLDivElement>(null)
+  const [peek, setPeek] = useState<number | null>(null)
+  const [spaceMenu, setSpaceMenu] = useState<DOMRect | null>(null)
+  const swipe = useRef({ dx: 0, on: false, busy: false, touching: false })
+  const settled = useRef(false)
+  const move = (x: number, ms = 0) => {
+    const el = track.current
+    if (!el) return
+    el.style.transition = ms ? `transform ${ms}ms ease-out` : 'none'
+    el.style.transform = x ? `translateX(${x}px)` : ''
+  }
+  // Slides to space `index` beside the one shown (put there first), then shows it.
+  const slideTo = (index: number) => {
+    const el = track.current
+    if (!el || !spaces[index] || index === space) return
+    swipe.current.busy = true
+    setPeek(index)
+    requestAnimationFrame(() => {
+      move(index > space ? -el.offsetWidth : el.offsetWidth, 220)
+      window.setTimeout(() => {
+        settled.current = true
+        goToSpace(index)
+      }, 220)
+    })
+  }
+  const onSwipe = (event: React.WheelEvent) => {
+    const el = track.current
+    const s = swipe.current
+    // Only while the fingers are on the trackpad, not the coasting after they lift.
+    if (!el || spaces.length < 2 || s.busy || !s.touching) return
+    if (!s.on && Math.abs(event.deltaX) <= Math.abs(event.deltaY) * 2) return
+    s.on = true
+    const width = el.offsetWidth
+    s.dx = Math.max(-width, Math.min(width, s.dx + event.deltaX))
+    const next = space + Math.sign(s.dx)
+    const there = next !== space && !!spaces[next]
+    setPeek(there ? next : null)
+    // Past the first or last space it gives only a little, as an edge does.
+    move(-(there ? s.dx : s.dx * 0.25))
+  }
+  // The fingers lifted: on to the space beside if dragged past a third of the way, else back.
+  const onLift = () => {
+    const el = track.current
+    const s = swipe.current
+    s.touching = false
+    if (!el || !s.on) return
+    const dx = s.dx
+    Object.assign(s, { on: false, dx: 0 })
+    const next = space + Math.sign(dx)
+    if (spaces[next] && Math.abs(dx) > el.offsetWidth / 3) return slideTo(next)
+    move(0, 200)
+    window.setTimeout(() => setPeek(null), 200)
+  }
+  const onLiftRef = useRef(onLift)
+  onLiftRef.current = onLift
+  useEffect(
+    () =>
+      on('swipe', (phase) => {
+        if (phase === 'began') swipe.current.touching = true
+        else onLiftRef.current()
+      }),
+    [],
+  )
+  // ⌃1–9 (View › Spaces) go to the spaces in order, as Aside's, at once: a key wants no slide.
+  const goToSpaceRef = useRef(goToSpace)
+  goToSpaceRef.current = goToSpace
+  useEffect(() => on('goToSpace', (index) => goToSpaceRef.current(index)), [])
+  // The space slid to now shows where the track was: put the track back without a jump.
+  useLayoutEffect(() => {
+    if (!settled.current) return
+    settled.current = false
+    move(0)
+    setPeek(null)
+    swipe.current.busy = false
+  }, [space])
   const editor = state.editors.find((e) => e.id === state.editor) ?? null
   const root = selected?.kind === 'folder' ? selected.path : null
   const tree = root ? (trees[root] ?? emptyTree) : null
@@ -180,7 +301,7 @@ export function App() {
   }
 
   const collapseTree = () => updateTree((t) => ({ ...t, expanded: new Set() }))
-  useShortcuts(items, collapseTree)
+  useShortcuts(shownItems, collapseTree)
 
   // Follow the file shown, as herdr's explorer did: each time it changes (a tab picked, ⌘P), the
   // folders above it open, and the tree scrolls it into view (Tree).
@@ -274,7 +395,7 @@ export function App() {
       >
         <SFSymbol name="sidebar.left" size={20} />
       </button>
-      <aside className={styles.sidebar} style={sidebar.open ? { width: sidebar.width } : undefined}>
+      <aside className={styles.sidebar} style={sidebar.open ? { width: sidebar.width } : undefined} onWheel={onSwipe}>
         {sidebar.open && (
           <div
             className={styles.resizer}
@@ -288,14 +409,30 @@ export function App() {
             Rex has its buttons. */}
         <div className={styles.titlebar} data-drag>
           <button className={styles.titleButton} title="Commands (⇧⌘P)" onClick={() => setPalette('commands')}>
-            <SFSymbol name="command" size={14} />
+            <SFSymbol name="command" size={15} />
           </button>
           <button className={styles.titleButton} title="Open… (⌘O)" onClick={() => call('openPanel')}>
-            <SFSymbol name="plus" size={14} />
+            <SFSymbol name="plus" size={15} />
           </button>
         </div>
+        <div ref={track} className={styles.spaceTrack}>
+        {/* The space beside, while a swipe or a dot brings it in. */}
+        {/* Keyed by space, so the one slid in stays as it is, its tree read, once it shows. */}
+        {peek !== null && peek !== space && (
+          <div key={peek} className={styles.space} data-peek={peek > space ? 'next' : 'previous'}>
+            {peekSidebar({
+              items: items.filter((item) => spaceOf(item.path) === peek),
+              allItems: items,
+              last: last.current[spaces[peek].name] ?? null,
+              home: state.home,
+              trees,
+            })}
+          </div>
+        )}
+        <div key={space} className={styles.space}>
         <Sidebar
-          items={items}
+          items={shownItems}
+          allItems={items}
           selected={selected}
           home={state.home}
           tree={tree}
@@ -342,6 +479,35 @@ export function App() {
           onMoved={(from, to) => updateTree((t) => moved(t, from, to))}
           onRemoved={(path) => updateTree((t) => removed(t, path))}
         />
+        </div>
+        </div>
+        {/* The spaces at the sidebar's foot, as Arc's: the one shown's symbol with its menu at the
+            left, a dot for each in the middle. */}
+        {sidebar.open && spaces.length > 1 && (
+          <div className={styles.spaces}>
+            <button
+              className={styles.spaceIcon}
+              title={spaces[space].name}
+              onClick={(event) => setSpaceMenu(event.currentTarget.getBoundingClientRect())}
+            >
+              <SFSymbol name={spaces[space].icon} size={16} />
+              <ChevronDown size={12} />
+            </button>
+            <div className={styles.dots}>
+              {spaces.map((s, i) => (
+                <button
+                  key={s.name}
+                  className={i === space ? styles.on : undefined}
+                  title={`${s.folder ? `${s.name}: ${tilde(s.folder, state.home)}` : s.name} (⌃${i + 1})`}
+                  onClick={() => slideTo(i)}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+        {spaceMenu && (
+          <SpaceMenu spaces={spaces} current={space} anchor={spaceMenu} onPick={slideTo} onClose={() => setSpaceMenu(null)} />
+        )}
       </aside>
 
       <main className={dropHover ? `${styles.card} ${styles.dropHover}` : styles.card}>
@@ -430,7 +596,7 @@ export function App() {
                 {mode !== 'browser' && mode !== 'design' && <span className={styles.separator} />}
                 <div className={styles.segmented}>
                   <button className={mode === 'files' ? styles.on : undefined} title="Files" onClick={() => setMode('files')}>
-                    <FileIcon />
+                    <FilesIcon />
                   </button>
                   {repo && (
                     <button className={mode === 'changes' ? styles.on : undefined} title="Changes" onClick={() => setMode('changes')}>
@@ -594,11 +760,44 @@ function useGitHub(repo: string | null) {
   return page
 }
 
-/** GitHub's mark (Octicons' mark-github, MIT), in the header's colour. */
+/** GitHub's mark (Octicons' mark-github, MIT), in the header's colour; 12px, as its circle
+    fills its box where Lucide's leave a margin. */
 function GitHubMark() {
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+    <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden data-mark>
       <path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z" />
     </svg>
+  )
+}
+
+/** Another space as it would show, while it slides in beside the one shown: its items, the one it
+    showed last picked, and that folder's tree. Only to look at; nothing in it opens. A plain
+    function, not a component, so it is the same Sidebar that shows once the space does. */
+function peekSidebar({ items, allItems, last, home, trees }: {
+  items: Item[]
+  allItems: Item[]
+  last: string | null
+  home: string
+  trees: Record<string, TreeState>
+}) {
+  const selected = items.find((item) => item.path === last) ?? items[0] ?? null
+  const tree = selected?.kind === 'folder' ? (trees[selected.path] ?? emptyTree) : null
+  const none = () => {}
+  return (
+    <Sidebar
+      items={items}
+      allItems={allItems}
+      selected={selected}
+      home={home}
+      tree={tree}
+      panel={null}
+      onToggle={none}
+      onCollapse={none}
+      onOpen={none}
+      onPin={none}
+      onCreated={none}
+      onMoved={none}
+      onRemoved={none}
+    />
   )
 }

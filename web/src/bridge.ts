@@ -25,6 +25,11 @@ export type Settings = {
   openAtLogin: boolean
   /** Long lines of code and diffs wrap (⌥Z). */
   wrap: boolean
+  /** The spaces besides Default, each holding the open items inside its folder. */
+  spaces: Space[]
+  /** The space of the open items in no other's folder; null once removed. */
+  defaultSpace: DefaultSpace | null
+  home: string
   /** Doop's address as typed, kept while Doop is off. */
   doop: string | null
   doopOn: boolean
@@ -36,6 +41,13 @@ export type Settings = {
   /** Trike's version, under its name in the sidebar. */
   version: string | null
 }
+
+/** A space of the sidebar, as Arc's: its name and the folder whose items it holds. */
+export type Space = { name: string; folder: string; icon: string }
+
+/** Default: the space of the open items in no other's folder. Its icon is an SF Symbol's name,
+    or `trike` for Trike's mark. */
+export type DefaultSpace = { name: string; icon: string }
 
 /** Something opened in the window: a folder (a repo when it has a branch) or a single file. */
 export type Item = { path: string; kind: 'folder' | 'file'; branch: string | null }
@@ -94,6 +106,10 @@ export type State = {
   doopBox: boolean
   /** Long lines of code and diffs wrap (⌥Z). */
   wrap: boolean
+  /** The spaces besides Default, each holding the open items inside its folder. */
+  spaces: Space[]
+  /** The space of the open items in no other's folder; null once removed. */
+  defaultSpace: DefaultSpace | null
   /** Web addresses that arrived before the page was ready (in `hello` only). */
   openWeb?: string[]
   /** The page's zoom, ⌘+ and ⌘- (in `hello` only; then the `zoom` event). */
@@ -110,6 +126,12 @@ type Events = {
   state: State
   theme: Theme | null
   toggleSidebar: null
+  /** ⌃1–9: the sidebar's space at this place, Default first. */
+  goToSpace: number
+  /** Settings opened at a page, such as spaces (the sidebar's spaces menu). */
+  openPage: string
+  /** The fingers touched the trackpad to scroll, or lifted (TrikeWebView). */
+  swipe: 'began' | 'ended'
   closeTab: null
   /** Where files from another app are dragged over the page; null once they leave or drop. */
   dropOver: { x: number; y: number } | null
@@ -191,6 +213,8 @@ async function standIn(name: string): Promise<unknown> {
         doop: null,
         doopBox: false,
         wrap: false,
+        spaces: [],
+        defaultSpace: { name: 'Default', icon: 'trike' },
       } satisfies State
     case 'commands':
       return [
