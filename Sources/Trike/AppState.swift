@@ -43,7 +43,7 @@ final class AppState {
     /// opened again.
     func open(_ url: URL) {
         let url = Self.normalized(url)
-        let isFolder = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+        let isFolder = url.isFolder
         if let folder = items.first(where: { $0.isFolder && url.path.hasPrefix($0.url.path + "/") }) {
             selected = folder.url
             changed()
@@ -73,16 +73,23 @@ final class AppState {
     }
 
     private static func item(_ url: URL) -> Item {
-        let isFolder = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+        let isFolder = url.isFolder
         return Item(url: url, isFolder: isFolder, branch: isFolder ? Git.branch(at: url) : nil)
     }
 
     /// Takes an item out of the list; the one beside it is picked if it was.
+    /// The one beside it in its space, that is: the sidebar stays on the space, empty if that was
+    /// its last item.
     func close(_ path: String) {
         guard let index = items.firstIndex(where: { $0.url.path == path }) else { return }
         let wasSelected = items[index].url == selected
+        let space = Spaces.index(of: path)
         items.remove(at: index)
-        if wasSelected { selected = items.indices.contains(index) ? items[index].url : items.last?.url }
+        if wasSelected {
+            let after = items[index...].first { Spaces.index(of: $0.url.path) == space }
+            let before = items[..<index].last { Spaces.index(of: $0.url.path) == space }
+            selected = (after ?? before)?.url
+        }
         changed()
     }
 
@@ -139,10 +146,7 @@ final class AppState {
                 ] as [String: Any]
             },
             "selected": selected?.path ?? NSNull(),
-            "recents": Recents.list().map { url in
-                let isFolder = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
-                return ["path": url.path, "kind": isFolder ? "folder" : "file"]
-            },
+            "recents": Recents.list().map { ["path": $0.path, "kind": $0.isFolder ? "folder" : "file"] },
             "home": NSHomeDirectory(),
             "editors": Editors.all.map(\.json),
             "editor": Editors.preferred?.id ?? NSNull(),
@@ -199,9 +203,45 @@ enum Spaces {
     }
 
     /// Every space in the sidebar's order: Default first, if there, then the rest.
+    /// The place in `names` of the space holding `path`: the one with the deepest folder it is
+    /// in, else Default, or the first space once Default is removed. As the sidebar's spaceOf.
+    static func index(of path: String) -> Int {
+        let offset = fallback == nil ? 0 : 1
+        let holding = all.enumerated().filter { path == $0.element.folder || path.hasPrefix($0.element.folder + "/") }
+        return holding.max { $0.element.folder.count < $1.element.folder.count }.map { $0.offset + offset } ?? 0
+    }
+
     static var names: [String] { (fallback.map { [$0.name] } ?? []) + all.map(\.name) }
 
     static var fallbackJSON: Any { fallback.map { ["name": $0.name, "icon": $0.icon] } ?? NSNull() }
+
+    /// Renames space `index`, or Default with no index, or gives it another icon; false when
+    /// there is no space `index`.
+    static func update(_ index: Int?, name: String? = nil, icon: String? = nil) -> Bool {
+        if let index {
+            var spaces = all
+            guard spaces.indices.contains(index) else { return false }
+            if let name { spaces[index].name = name }
+            if let icon { spaces[index].icon = icon }
+            all = spaces
+        } else if let fallback {
+            self.fallback = (name ?? fallback.name, icon ?? fallback.icon)
+        }
+        return true
+    }
+
+    /// Removes space `index`, or Default with no index; false when there is no space `index`.
+    static func remove(_ index: Int?) -> Bool {
+        if let index {
+            var spaces = all
+            guard spaces.indices.contains(index) else { return false }
+            spaces.remove(at: index)
+            all = spaces
+        } else {
+            fallback = nil
+        }
+        return true
+    }
 }
 
 /// Long lines of code and diffs go on below rather than off to the right (⌥Z, as VS Code's);

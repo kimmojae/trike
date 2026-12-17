@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { AudioLines, Pause, Play } from 'lucide-react'
-import { on } from './bridge'
+import { touches, useBridgeEvent } from './bridge'
 import { fileURL, formatSize } from './files'
+import { nameOf } from './paths'
+import { isTyping } from './useShortcuts'
 import styles from './AudioView.module.css'
 
 export const isAudio = (path: string) => /\.(mp3|m4a|aac|wav|aiff?|flac|ogg|opus|caf)$/i.test(path)
@@ -16,7 +18,7 @@ export function AudioView({ path, size }: { path: string; size: number | null })
   const [failed, setFailed] = useState(false)
   const [version, setVersion] = useState(0)
 
-  useEffect(() => on('fsChanged', ({ paths }) => paths.includes(path) && setVersion((v) => v + 1)), [path])
+  useBridgeEvent('fsChanged', (change) => touches(change, path) && setVersion((v) => v + 1))
 
   const toggle = () => {
     const el = audio.current
@@ -26,8 +28,7 @@ export function AudioView({ path, size }: { path: string; size: number | null })
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== ' ' || event.metaKey || event.ctrlKey || event.altKey) return
-      const target = event.target as HTMLElement
-      if (target.isContentEditable || target.closest('input, textarea, button')) return
+      if (isTyping(event.target) || (event.target as Element).closest('button')) return
       event.preventDefault()
       toggle()
     }
@@ -36,7 +37,7 @@ export function AudioView({ path, size }: { path: string; size: number | null })
   }, [])
 
   const src = fileURL(path, 'file', version)
-  const name = path.slice(path.lastIndexOf('/') + 1)
+  const name = nameOf(path)
 
   return (
     <div className={styles.view}>

@@ -73,15 +73,9 @@ final class WebSchemeHandler: NSObject, WKURLSchemeHandler {
         if let cached = symbols[name] { return cached }
         let config = NSImage.SymbolConfiguration(pointSize: 15, weight: .regular)
         guard let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(config),
-              let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(image.size.width * 3),
-                                         pixelsHigh: Int(image.size.height * 3), bitsPerSample: 8, samplesPerPixel: 4,
-                                         hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
-                                         bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
-        rep.size = image.size
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-        image.draw(in: NSRect(origin: .zero, size: image.size))
-        NSGraphicsContext.restoreGraphicsState()
+              let rep = NSBitmapImageRep.drawn(Int(image.size.width * 3), Int(image.size.height * 3), size: image.size,
+                                               { image.draw(in: NSRect(origin: .zero, size: image.size)) })
+        else { return nil }
         let data = rep.representation(using: .png, properties: [:])
         symbols[name] = data
         return data
@@ -95,8 +89,9 @@ final class WebSchemeHandler: NSObject, WKURLSchemeHandler {
         guard path.hasSuffix(".app"), FileManager.default.fileExists(atPath: path) else { return nil }
         if let cached = symbols["app:" + path] { return cached }
         let size = 128
-        guard let full = bitmap(size, size, { NSWorkspace.shared.icon(forFile: path).draw(in: NSRect(x: 0, y: 0, width: size, height: size)) })
-        else { return nil }
+        guard let full = NSBitmapImageRep.drawn(size, size, size: NSSize(width: size, height: size), {
+            NSWorkspace.shared.icon(forFile: path).draw(in: NSRect(x: 0, y: 0, width: size, height: size))
+        }) else { return nil }
         // The smallest square around everything not clear, centred on the drawing.
         var minX = size, minY = size, maxX = -1, maxY = -1
         for y in 0..<size {
@@ -111,18 +106,6 @@ final class WebSchemeHandler: NSObject, WKURLSchemeHandler {
         let data = NSBitmapImageRep(cgImage: cut).representation(using: .png, properties: [:])
         symbols["app:" + path] = data
         return data
-    }
-
-    private static func bitmap(_ width: Int, _ height: Int, _ draw: () -> Void) -> NSBitmapImageRep? {
-        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8,
-                                         samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
-                                         bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
-        rep.size = NSSize(width: width, height: height)
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-        draw()
-        NSGraphicsContext.restoreGraphicsState()
-        return rep
     }
 
     private func file(for url: URL) -> URL? {

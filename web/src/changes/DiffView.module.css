@@ -5,8 +5,8 @@
   overflow: auto;
   --diffs-font-family: var(--code-font, ui-monospace), ui-monospace, Menlo, monospace;
   --diffs-header-font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-  --diffs-font-size: 12px;
-  --diffs-line-height: 20px;
+  --diffs-font-size: calc(12px * var(--text-scale, 1));
+  --diffs-line-height: calc(20px * var(--text-scale, 1));
   /* No padding above and below each file's lines: the headers' borders part the files. */
   --diffs-gap-block: 0px;
   /* Folded lines and their expand buttons as one quiet strip. */

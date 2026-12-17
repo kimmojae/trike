@@ -535,17 +535,6 @@
   margin-top: 14px;
 }
 
-/* Buttons side by side at the right of a row. */
-.buttons {
-  flex: none;
-  display: flex;
-  gap: 6px;
-}
-
-.buttons .field {
-  width: 120px;
-}
-
 /* A page's few words before its groups. */
 .intro {
   margin: 0 12px 18px;
@@ -554,7 +543,7 @@
   color: rgb(var(--super-text-secondary));
 }
 
-/* A space: its emoji tile, its name over its folder, then its buttons. */
+/* A space: its symbol's tile, its name over its folder, then its buttons. */
 .space {
   display: flex;
   align-items: center;
@@ -595,25 +584,13 @@
   background: rgb(var(--super-border));
 }
 
-.pickerBackdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-}
-
-/* The symbols in a grid under a field to find one, in a popover as the branch menu is drawn. */
+/* The symbols in a grid under a field to find one, in a popover as the branch menu is. */
 .picker {
-  position: fixed;
   width: max-content;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 6px;
-  border: 1px solid rgb(var(--super-border));
   border-radius: 10px;
-  background: rgb(var(--super-raised));
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.3);
-  animation: picker-open 0.14s ease-out;
 }
 
 .pickerSearch {
@@ -656,13 +633,6 @@
   margin: 8px 4px;
   font-size: 12px;
   color: rgb(var(--super-text-tertiary));
-}
-
-@keyframes picker-open {
-  from {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.98);
-  }
 }
 
 .pick {

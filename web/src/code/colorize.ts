@@ -23,9 +23,11 @@ export function startColorizer() {
   getWorker()
 }
 
-// Code coloured lately, so going back to a file shows it coloured at once.
+// Code coloured lately, so going back to a file shows it coloured at once. It holds up to a few
+// megabytes of code, the oldest going first: a count would let a few large files fill memory.
 const cache = new Map<string, Token[][]>()
-const CACHE_SIZE = 40
+const CACHE_BUDGET = 3_000_000
+let cachedLength = 0
 
 const keyOf = (code: string, source: Source) =>
   'path' in source ? `${source.path}\0${code}` : `\`\`\`${source.fence}\0${code}`
@@ -65,7 +67,14 @@ export async function colorize(
     })
   })
   if (reply.error || !lines.length) return null
-  cache.set(key, lines)
-  if (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value!)
+  if (key.length <= CACHE_BUDGET && !cache.has(key)) {
+    cache.set(key, lines)
+    cachedLength += key.length
+    for (const old of cache.keys()) {
+      if (cachedLength <= CACHE_BUDGET) break
+      cache.delete(old)
+      cachedLength -= old.length
+    }
+  }
   return lines
 }

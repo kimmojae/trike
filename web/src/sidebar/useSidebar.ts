@@ -1,5 +1,6 @@
-import { useEffect, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { on } from '../bridge'
+import { useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useBridgeEvent } from '../bridge'
+import { dragPointer } from '../dragPointer'
 import { useStored } from '../useStored'
 
 const SIDEBAR_WIDTH = 268
@@ -19,25 +20,18 @@ export function useSidebar() {
   const [resizing, setResizing] = useState(false)
   const toggle = () => setOpen((o) => !o)
 
-  useEffect(() => on('toggleSidebar', toggle), [])
+  useBridgeEvent('toggleSidebar', toggle)
 
   // Dragging the edge sets the width.
   const startResize = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const handle = event.currentTarget
     const startX = event.clientX
     const startWidth = width
-    handle.setPointerCapture(event.pointerId)
     setResizing(true)
-    const move = (e: PointerEvent) => setWidth(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, startWidth + e.clientX - startX)))
-    const end = () => {
-      setResizing(false)
-      handle.removeEventListener('pointermove', move)
-      handle.removeEventListener('pointerup', end)
-      handle.removeEventListener('pointercancel', end)
-    }
-    handle.addEventListener('pointermove', move)
-    handle.addEventListener('pointerup', end)
-    handle.addEventListener('pointercancel', end)
+    dragPointer(
+      event,
+      (e) => setWidth(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, startWidth + e.clientX - startX))),
+      () => setResizing(false),
+    )
   }
 
   return { open, width, resizing, toggle, startResize, resetWidth: () => setWidth(SIDEBAR_WIDTH) }

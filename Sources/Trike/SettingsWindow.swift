@@ -13,38 +13,16 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
     private var appearanceObservation: NSKeyValueObservation?
     /// A theme was picked; the main window takes it up.
     var onThemeChange: (() -> Void)?
-    /// Another editor was picked; the main window's Open in button follows.
-    var onEditorChange: (() -> Void)?
-    /// Doop's address was set; the main window shows or hides its Design mode.
-    var onDoopChange: (() -> Void)?
+    /// Something the main window shows was changed: the editor for its Open in button, the
+    /// spaces, word wrap, Doop for its Design mode.
+    var onStateChange: (() -> Void)?
 
     override init() {
-        let config = WKWebViewConfiguration()
-        config.setURLSchemeHandler(WebSchemeHandler(), forURLScheme: WebSchemeHandler.scheme)
-        webView = TrikeWebView(frame: .zero, configuration: config)
-        webView.isInspectable = true
-        webView.setValue(false, forKey: "drawsBackground")
-
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 620),
-                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
-                          backing: .buffered, defer: false)
-        window.titlebarAppearsTransparent = true
-        window.titleVisibility = .hidden
-        // An empty toolbar makes the title bar as tall as Rex's Settings, the traffic lights in
-        // line with the page's title.
-        window.toolbar = NSToolbar(identifier: "Settings")
-        window.toolbarStyle = .unified
-        window.titlebarSeparatorStyle = .none
-        window.title = "Settings"
-        window.minSize = NSSize(width: 520, height: 400)
-        window.isReleasedWhenClosed = false
-        window.contentView = webView
-        window.setFrameAutosaveName("Settings")
-        if !window.setFrameUsingName("Settings") { window.center() }
-
+        (window, webView) = TrikeWebView.window("Settings", size: NSSize(width: 760, height: 620),
+                                                minSize: NSSize(width: 520, height: 400))
         super.init()
 
-        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "trike")
+        webView.configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "trike")
         appearanceObservation = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.refresh() }
         }
@@ -56,11 +34,7 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
     /// Shows the window, at `page` (general, spaces, …) when one is named.
     func show(page: String? = nil) {
         if let page {
-            if pageReady {
-                webView.callAsyncJavaScript("window.trike.emit('openPage', page)", arguments: ["page": page], in: nil, in: .page)
-            } else {
-                pendingPage = page
-            }
+            if pageReady { webView.emit("openPage", page) } else { pendingPage = page }
         }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
@@ -72,16 +46,21 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
     /// Sends the themes again: the appearance changed, or Rex's theme may have.
     func refresh() {
         guard pageReady else { return }
-        webView.callAsyncJavaScript("window.trike.emit(type, payload)",
-                                    arguments: ["type": "settings", "payload": snapshot],
-                                    in: nil, in: .page)
+        webView.emit("settings", snapshot)
+    }
+
+    /// Tells the main window, and sends the settings again.
+    private func changed() {
+        onStateChange?()
+        refresh()
     }
 
     private var snapshot: [String: Any] {
-        let dark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let dark = Appearance.isDark
+        let themes = RexThemes.all()
         return [
-            "theme": RexThemes.current(dark: dark)?.json ?? NSNull(),
-            "themes": RexThemes.all().map(\.json),
+            "theme": RexThemes.current(dark: dark, among: themes)?.json ?? NSNull(),
+            "themes": themes.map(\.json),
             "dark": dark,
             "appearance": Appearance.mode.rawValue,
             "chosen": ["light": orNull(RexThemes.chosen(dark: false)), "dark": orNull(RexThemes.chosen(dark: true))],
@@ -100,7 +79,7 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
             "rexOn": Integrations.rexOn,
             "rexInstalled": RexSessions.tool != nil,
             "rexIcon": orNull(appIcon(RexThemes.rexBundleID)),
-            "version": orNull(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String),
+            "version": orNull(AboutWindow.shortVersion),
         ]
     }
 
@@ -108,7 +87,7 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
     private func appIcon(_ bundleID: String) -> String? {
         guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID),
               let png = NSWorkspace.shared.icon(forFile: app.path).png(side: 40) else { return nil }
-        return "data:image/png;base64," + png.base64EncodedString()
+        return png.pngDataURL
     }
 
     private static var siteIcons: [URL: String] = [:]
@@ -122,7 +101,7 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
                   let (data, response) = try? await URLSession.shared.data(from: url),
                   (response as? HTTPURLResponse)?.statusCode == 200,
                   let png = NSImage(data: data)?.png(side: 56) else { continue }
-            let icon = "data:image/png;base64," + png.base64EncodedString()
+            let icon = png.pngDataURL
             siteIcons[origin] = icon
             return icon
         }
@@ -133,53 +112,44 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
 
     func userContentController(_ controller: WKUserContentController,
                                didReceive message: WKScriptMessage) async -> (Any?, String?) {
-        guard let body = message.body as? [String: Any], let name = body["name"] as? String else {
-            return (nil, "bad message")
-        }
-        let args = body["args"]
+        await webView.answer(message, handle)
+    }
+
+    private func handle(_ name: String, _ args: Any?) async throws -> Any? {
         switch name {
         case "hello":
             pageReady = true
             var first = snapshot
             first["openPage"] = pendingPage ?? NSNull()
             pendingPage = nil
-            return (first, nil)
+            return first
         case "setTheme":
             // An id, or null to follow Rex again.
             guard let a = args as? [String: Any], let appearance = a["appearance"] as? String
-            else { return (nil, "setTheme needs an appearance") }
+            else { throw Problem("setTheme needs an appearance") }
             RexThemes.choose(a["id"] as? String, dark: appearance == "dark")
             onThemeChange?()
             refresh()
-            return (nil, nil)
         case "setAppearance":
             guard let mode = (args as? String).flatMap(Appearance.Mode.init(rawValue:)) else {
-                return (nil, "setAppearance takes auto, light or dark")
+                throw Problem("setAppearance takes auto, light or dark")
             }
             Appearance.set(mode)
             refresh()
-            return (nil, nil)
         case "setEditor":
-            guard let id = args as? String else { return (nil, "setEditor needs an id") }
-            Editors.prefer(id)
-            onEditorChange?()
-            refresh()
-            return (nil, nil)
+            Editors.prefer(try arg(args, "setEditor needs an id"))
+            changed()
         case "setDoop":
             // An address such as http://localhost:4300.
             let text = (args as? String ?? "").trimmingCharacters(in: .whitespaces)
             Integrations.doopURL = text.isEmpty ? nil : text
-            onDoopChange?()
-            refresh()
-            return (nil, nil)
+            changed()
         case "doopIcon":
-            guard let address = args as? String, let origin = URL(string: address) else { return (nil, nil) }
-            return (await Self.siteIcon(origin), nil)
+            guard let address = args as? String, let origin = URL(string: address) else { return nil }
+            return await Self.siteIcon(origin)
         case "setDoopOn":
             Integrations.doopOn = args as? Bool ?? false
-            onDoopChange?()
-            refresh()
-            return (nil, nil)
+            changed()
         case "addSpace", "chooseSpaceFolder":
             // A folder for a new space, named after it, or another folder for space `args`.
             let index = args as? Int
@@ -187,7 +157,7 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
             panel.canChooseFiles = false
             panel.canChooseDirectories = true
             panel.prompt = "Choose"
-            guard await panel.beginSheetModal(for: window) == .OK, let url = panel.url else { return (nil, nil) }
+            guard await panel.beginSheetModal(for: window) == .OK, let url = panel.url else { return nil }
             let folder = url.standardizedFileURL.path
             var spaces = Spaces.all
             if let index, spaces.indices.contains(index) {
@@ -196,70 +166,35 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
                 spaces.append(.init(name: url.lastPathComponent, folder: folder, icon: Spaces.defaultIcon))
             }
             Spaces.all = spaces
-            onEditorChange?()
-            refresh()
-            return (nil, nil)
+            changed()
         case "renameSpace":
             // Space `index`, or Default with no index.
             guard let a = args as? [String: Any],
-                  let name = (a["name"] as? String)?.trimmingCharacters(in: .whitespaces), !name.isEmpty
-            else { return (nil, nil) }
-            if let index = a["index"] as? Int {
-                var spaces = Spaces.all
-                guard spaces.indices.contains(index) else { return (nil, nil) }
-                spaces[index].name = name
-                Spaces.all = spaces
-            } else if let fallback = Spaces.fallback {
-                Spaces.fallback = (name, fallback.icon)
-            }
-            onEditorChange?()
-            refresh()
-            return (nil, nil)
+                  let name = (a["name"] as? String)?.trimmingCharacters(in: .whitespaces), !name.isEmpty,
+                  Spaces.update(a["index"] as? Int, name: name)
+            else { return nil }
+            changed()
         case "setSpaceIcon":
             // An SF Symbol for space `index`, or for Default with no index; or Trike's mark.
             // Only a name macOS has a symbol for: one typed wrong would show nothing.
             guard let a = args as? [String: Any], let icon = a["icon"] as? String,
-                  icon == "trike" || NSImage(systemSymbolName: icon, accessibilityDescription: nil) != nil
-            else { return (nil, nil) }
-            if let index = a["index"] as? Int {
-                var spaces = Spaces.all
-                guard spaces.indices.contains(index) else { return (nil, nil) }
-                spaces[index].icon = icon
-                Spaces.all = spaces
-            } else if let fallback = Spaces.fallback {
-                Spaces.fallback = (fallback.name, icon)
-            }
-            onEditorChange?()
-            refresh()
-            return (nil, nil)
+                  icon == "trike" || NSImage(systemSymbolName: icon, accessibilityDescription: nil) != nil,
+                  Spaces.update(a["index"] as? Int, icon: icon)
+            else { return nil }
+            changed()
         case "removeSpace":
             // Space `index`, or Default with none; one space always stays.
-            guard Spaces.names.count > 1 else { return (nil, nil) }
-            if let index = args as? Int {
-                var spaces = Spaces.all
-                guard spaces.indices.contains(index) else { return (nil, nil) }
-                spaces.remove(at: index)
-                Spaces.all = spaces
-            } else {
-                Spaces.fallback = nil
-            }
-            onEditorChange?()
-            refresh()
-            return (nil, nil)
+            guard Spaces.names.count > 1, Spaces.remove(args as? Int) else { return nil }
+            changed()
         case "addDefaultSpace":
             Spaces.fallback = ("Default", "trike")
-            onEditorChange?()
-            refresh()
-            return (nil, nil)
+            changed()
         case "setWrap":
             WordWrap.on = args as? Bool ?? false
-            onEditorChange?()
-            refresh()
-            return (nil, nil)
+            changed()
         case "setRexOn":
             Integrations.rexOn = args as? Bool ?? false
             refresh()
-            return (nil, nil)
         case "installCommand":
             if let error = CommandLineTool.install() {
                 let alert = NSAlert()
@@ -268,7 +203,6 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
                 alert.beginSheetModal(for: window) { _ in }
             }
             refresh()
-            return (nil, nil)
         case "setOpenAtLogin":
             // Trike opens with the Mac as a login item, listed in System Settings › General.
             do {
@@ -284,15 +218,11 @@ final class SettingsWindow: NSObject, WKScriptMessageHandlerWithReply {
                 alert.beginSheetModal(for: window) { _ in }
             }
             refresh()
-            return (nil, nil)
         case "makeMarkdownDefault":
             (NSApp.delegate as? AppDelegate)?.makeMarkdownDefault(nil)
-            return (nil, nil)
-        case "dragRegions":
-            webView.setDragRegions(args as? [String: Any] ?? [:])
-            return (nil, nil)
         default:
-            return (nil, nil)
+            break
         }
+        return nil
     }
 }

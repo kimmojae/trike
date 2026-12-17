@@ -50,9 +50,7 @@ enum Editors {
     /// The apps that can open `path`, as Finder's Open With lists them, less Trike. For a
     /// folder, the code editors.
     static func apps(for path: String) -> [URL] {
-        var isDir: ObjCBool = false
-        FileManager.default.fileExists(atPath: path, isDirectory: &isDir)
-        if isDir.boolValue { return all.map(\.url) }
+        if FileManager.default.isFolder(atPath: path) { return all.map(\.url) }
         let me = Bundle.main.bundleURL.path
         return NSWorkspace.shared.urlsForApplications(toOpen: URL(filePath: path))
             .filter { $0.path != me }
@@ -72,24 +70,17 @@ enum Editors {
     /// and JetBrains IDEs get the repo's folder too, so the file opens in that repo's window.
     static func open(_ path: String, in editor: Editor? = nil) {
         guard let editor = editor ?? preferred else { return }
-        UserDefaults.standard.set(editor.id, forKey: defaultKey)
-        var isDir: ObjCBool = false
-        FileManager.default.fileExists(atPath: path, isDirectory: &isDir)
+        prefer(editor.id)
         if let cli = editor.cli, editor.kind != .app, FileManager.default.isExecutableFile(atPath: cli) {
-            let folder = isDir.boolValue ? path : (Git.top(of: URL(filePath: path).deletingLastPathComponent()) ?? URL(filePath: path).deletingLastPathComponent().path)
-            run(cli, isDir.boolValue ? [path] : [folder, path])
+            if FileManager.default.isFolder(atPath: path) {
+                Tool.launch(cli, [path])
+            } else {
+                let dir = URL(filePath: path).deletingLastPathComponent()
+                Tool.launch(cli, [Git.top(of: dir) ?? dir.path, path])
+            }
         } else {
             NSWorkspace.shared.open([URL(filePath: path)], withApplicationAt: editor.url, configuration: NSWorkspace.OpenConfiguration())
         }
-    }
-
-    private static func run(_ tool: String, _ args: [String]) {
-        let process = Process()
-        process.executableURL = URL(filePath: tool)
-        process.arguments = args
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        try? process.run()
     }
 
     private static func find() -> [Editor] {

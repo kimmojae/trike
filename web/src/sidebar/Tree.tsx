@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { call, on, type Entry, type GitStatus } from '../bridge'
+import { call, errorText, on, useBridgeEvent, type Entry, type GitStatus } from '../bridge'
+import { inside, nameOf, parentOf } from '../paths'
 import { iconFor } from './icons'
 import { coalesce } from '../coalesce'
 import { dropFolderAt } from '../dropTarget'
@@ -15,10 +16,12 @@ type Editing = { kind: 'new'; folder: string; directory: boolean } | { kind: 're
 const ROW = 24
 // The row of a new file or folder while its name is typed.
 const NEW = '\0new'
-const parentOf = (path: string) => path.slice(0, path.lastIndexOf('/'))
 // What a row dragged within the tree carries.
 const ROW_TYPE = 'application/x-trike-path'
-const nameOfPath = (path: string) => path.slice(path.lastIndexOf('/') + 1)
+
+/** The entries of each of `folders`, read at once. */
+const readFolders = (folders: string[]) =>
+  Promise.all(folders.map((path) => call<Entry[]>('listFolder', path).then((list) => [path, list ?? []] as const)))
 
 /** The file tree of the folder at `root`. Folders are read when they are first opened. With
     the tree focused, the keys move a cursor through it as in Finder's list: ↑↓ move, → opens a
@@ -49,32 +52,45 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin, onCrea
     const missing = [root, ...expanded].filter((path) => !children.has(path))
     if (!missing.length) return
     let live = true
-    Promise.all(missing.map((path) => call<Entry[]>('listFolder', path).then((list) => [path, list ?? []] as const)))
-      .then((lists) => live && setChildren((prev) => new Map([...prev, ...lists])))
+    readFolders(missing).then((lists) => live && setChildren((prev) => new Map([...prev, ...lists])))
     return () => {
       live = false
     }
   }, [root, expanded, children])
 
-  // When files change under the folder, read again the folders they are in (those shown)
-  // and git's view of them.
+  // When files change under the folder, read again the folders they are in and git's view of
+  // them. Only the open folders are read; a closed one read before forgets its list, to be read
+  // when it opens again.
   const shown = useRef(children)
   shown.current = children
+  const open = useRef(expanded)
+  open.current = expanded
+  const reread = (folders: Iterable<string>) => {
+    const read: string[] = []
+    const stale: string[] = []
+    for (const folder of folders) (folder === root || open.current.has(folder) ? read : stale).push(folder)
+    if (stale.length)
+      setChildren((prev) => {
+        const next = new Map(prev)
+        stale.forEach((folder) => next.delete(folder))
+        return next
+      })
+    if (read.length) readFolders(read).then((lists) => setChildren((prev) => new Map([...prev, ...lists])))
+  }
   useEffect(() => {
     const readStatus = coalesce(() => call<GitStatus>('gitStatus', root).then((s) => setStatus(s ?? {})))
     readStatus()
-    return on('fsChanged', ({ item, paths }) => {
+    return on('fsChanged', ({ item, paths, all, git }) => {
       if (item !== root) return
-      readStatus()
+      if (git !== false) readStatus()
+      if (all) return reread([...shown.current.keys()])
       const folders = new Set<string>()
       for (const path of paths) {
-        const parent = path.slice(0, path.lastIndexOf('/'))
+        const parent = parentOf(path)
         if (shown.current.has(parent)) folders.add(parent)
         if (shown.current.has(path)) folders.add(path)
       }
-      if (!folders.size) return
-      Promise.all([...folders].map((path) => call<Entry[]>('listFolder', path).then((list) => [path, list ?? []] as const)))
-        .then((lists) => setChildren((prev) => new Map([...prev, ...lists])))
+      reread(folders)
     })
   }, [root])
 
@@ -144,9 +160,8 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin, onCrea
     if (at >= 0) virtualizer.scrollToIndex(at)
   }, [editing, rows.length])
 
-  const relist = (folder: string) =>
-    call<Entry[]>('listFolder', folder).then((list) => setChildren((prev) => new Map(prev).set(folder, list ?? [])))
-  const fail = (error: unknown) => setProblem(error instanceof Error ? error.message : String(error))
+  const relist = (folder: string) => readFolders([folder]).then((lists) => setChildren((prev) => new Map([...prev, ...lists])))
+  const fail = (error: unknown) => setProblem(errorText(error))
   const done = () => {
     setEditing(null)
     scroller.current?.focus()
@@ -156,7 +171,7 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin, onCrea
       unless `leaving`. */
   const commit = async (name: string, leaving: boolean): Promise<boolean> => {
     if (!editing) return true
-    const unchanged = editing.kind === 'new' ? !name.trim() : !name.trim() || name === nameOfPath(editing.path)
+    const unchanged = editing.kind === 'new' ? !name.trim() : !name.trim() || name === nameOf(editing.path)
     if (unchanged) {
       done()
       return true
@@ -188,15 +203,13 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin, onCrea
   // Every folder shown read again, and git's view of them, for a change the watcher missed.
   const refresh = () => {
     call<GitStatus>('gitStatus', root).then((s) => setStatus(s ?? {}))
-    const folders = [...shown.current.keys()]
-    Promise.all(folders.map((path) => call<Entry[]>('listFolder', path).then((list) => [path, list ?? []] as const)))
-      .then((lists) => setChildren(new Map(lists)))
+    reread([...shown.current.keys()])
   }
 
   // The folder a drag would put things in, shown on its row (or round the tree for the top).
   const [dropTarget, setDropTarget] = useState<string | null>(null)
   const dragged = useRef<string | null>(null)
-  const inTree = (folder: string | null) => (folder === root || !!folder?.startsWith(root + '/') ? folder : null)
+  const inTree = (folder: string | null) => (folder && inside(folder, root) ? folder : null)
 
   /** `paths` moved (a row dragged here) or copied (files from Finder) into `folder`. */
   const transfer = (paths: string[], folder: string, copy: boolean) => {
@@ -213,25 +226,16 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin, onCrea
   }
 
   // Files from Finder dragged over the tree, then dropped (App opens those dropped elsewhere).
-  const drop = useRef(transfer)
-  drop.current = transfer
-  useEffect(() => {
-    const offOver = on('dropOver', (p) => setDropTarget(p ? inTree(dropFolderAt(p.x, p.y)) : null))
-    const offDrop = on('dropFiles', ({ paths, x, y }) => {
-      const folder = inTree(dropFolderAt(x, y))
-      if (folder) drop.current(paths, folder, true)
-    })
-    return () => {
-      offOver()
-      offDrop()
-    }
-  }, [root])
+  useBridgeEvent('dropOver', (p) => setDropTarget(p ? inTree(dropFolderAt(p.x, p.y)) : null))
+  useBridgeEvent('dropFiles', ({ paths, x, y }) => {
+    const folder = inTree(dropFolderAt(x, y))
+    if (folder) transfer(paths, folder, true)
+  })
 
   const isDir = (path: string) => path === root || !!rows.find((r) => r.entry.path === path)?.entry.dir
 
   // From the right-click menu (a path) or File › New (none: beside the cursor).
-  const edit = useRef((_: { action: string; path?: string }) => {})
-  edit.current = ({ action, path }) => {
+  const edit = ({ action, path }: { action: string; path?: string }) => {
     const target = path ?? cursor ?? selected
     if (action === 'refresh') return refresh()
     if (action === 'newFile' || action === 'newFolder') {
@@ -263,12 +267,12 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin, onCrea
         .catch(fail)
     }
   }
-  useEffect(() => on('treeEdit', (e) => edit.current(e)), [])
+  useBridgeEvent('treeEdit', edit)
 
   const onKeyDown = (event: React.KeyboardEvent) => {
     if (event.metaKey && event.key === 'Backspace' && cursor) {
       event.preventDefault()
-      edit.current({ action: 'trash', path: cursor })
+      edit({ action: 'trash', path: cursor })
       return
     }
     if (event.metaKey || event.altKey || event.ctrlKey) return
@@ -293,7 +297,7 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin, onCrea
         break
       case 'ArrowLeft':
         if (open) onToggle(row.entry.path)
-        else if (row) go(rows.findIndex((r) => r.entry.path === row.entry.path.slice(0, row.entry.path.lastIndexOf('/'))))
+        else if (row) go(rows.findIndex((r) => r.entry.path === parentOf(row.entry.path)))
         break
       case 'Enter':
         if (row) row.entry.dir ? onToggle(row.entry.path) : onPin(row.entry.path)

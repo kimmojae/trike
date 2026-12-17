@@ -30,9 +30,12 @@ final class AboutWindow {
         shown = window
     }
 
-    static var version: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+    /// The version Info.plist gives, nil when run outside the app.
+    static var shortVersion: String? {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
     }
+
+    static var version: String { shortVersion ?? "?" }
 
     static var build: String {
         Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"

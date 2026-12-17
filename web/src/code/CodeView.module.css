@@ -3,7 +3,8 @@
 
 .code {
   padding: 4px 0 16px;
-  font: 400 12px/20px var(--code-font, ui-monospace), ui-monospace, Menlo, monospace;
+  font: 400 calc(12px * var(--text-scale, 1)) / calc(20px * var(--text-scale, 1)) var(--code-font, ui-monospace),
+    ui-monospace, Menlo, monospace;
   color: var(--super-tt-fg);
   -webkit-user-select: text;
   user-select: text;
@@ -17,7 +18,7 @@
 
 .line {
   display: flex;
-  min-height: 20px;
+  min-height: calc(20px * var(--text-scale, 1));
 }
 
 .number {

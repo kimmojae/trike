@@ -75,6 +75,8 @@
 
 /* The document itself, centred in the room it has, as Obsidian and Typora set a page. */
 .article {
+  /* ⌘+ and ⌘- in the text: the document as a whole, headings and code with it. */
+  zoom: var(--text-scale, 1);
   max-width: 816px;
   margin: 0 auto;
   padding: 28px 48px 64px;

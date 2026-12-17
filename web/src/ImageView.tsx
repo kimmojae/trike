@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { on } from './bridge'
+import { useState } from 'react'
+import { touches, useBridgeEvent } from './bridge'
 import { fileURL, formatSize } from './files'
 import { Notice } from './Notice'
 import styles from './ImageView.module.css'
@@ -15,7 +15,7 @@ export function ImageView({ path, size }: { path: string; size: number | null })
   const [version, setVersion] = useState(0)
   const [failed, setFailed] = useState(false)
 
-  useEffect(() => on('fsChanged', ({ paths }) => paths.includes(path) && setVersion((v) => v + 1)), [path])
+  useBridgeEvent('fsChanged', (change) => touches(change, path) && setVersion((v) => v + 1))
 
   const src = fileURL(path, 'file', version)
 

@@ -60,9 +60,7 @@ enum RexSessions {
     /// Nil when it did, else what went wrong.
     static func show(_ path: String) async -> String? {
         guard let tool else { return "Rex isn’t installed." }
-        var isDir: ObjCBool = false
-        FileManager.default.fileExists(atPath: path, isDirectory: &isDir)
-        let folder = isDir.boolValue ? path : URL(filePath: path).deletingLastPathComponent().path
+        let folder = FileManager.default.isFolder(atPath: path) ? path : URL(filePath: path).deletingLastPathComponent().path
         let args = String(decoding: (try? JSONSerialization.data(withJSONObject: ["folder": folder])) ?? Data(), as: UTF8.self)
         let problem: String? = await Task.detached {
             var answer = run(tool, ["do", "-e", script, "--args", args, "--json"])
@@ -89,16 +87,7 @@ enum RexSessions {
 
     /// What `tool` printed, or nil when it failed.
     private static func run(_ tool: String, _ args: [String]) -> String? {
-        let process = Process()
-        process.executableURL = URL(filePath: tool)
-        process.arguments = args
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        guard (try? process.run()) != nil else { return nil }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else { return nil }
-        return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let rex = Tool.run(tool, args), rex.status == 0 else { return nil }
+        return String(decoding: rex.data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

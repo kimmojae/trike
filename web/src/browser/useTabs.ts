@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { call, on, type BrowserState, type DevPort } from '../bridge'
-import { useStored } from '../useStored'
+import { call, useBridgeEvent, type BrowserState, type DevPort } from '../bridge'
+import { useStoredByFolder } from '../useStored'
 
 /** A browser tab: its page is the shell's web view `${root}#${id}`. */
 export type Tab = { id: string; url: string | null }
@@ -19,9 +19,9 @@ const originOf = (url: string | null) => {
     one picked, and opening, picking and closing them. The first time a folder's browser opens,
     a tab shows its first dev server. */
 export function useTabs(root: string | null, active: boolean, ports: DevPort[] | null) {
-  const [all, setAll] = useStored<Record<string, FolderTabs>>('browserTabs', {})
+  const [all, setAll] = useStoredByFolder<FolderTabs>('browserTabs')
   const [states, setStates] = useState<Record<string, BrowserState>>({})
-  useEffect(() => on('browser', (state) => setStates((s) => ({ ...s, [state.key]: state }))), [])
+  useBridgeEvent('browser', (state) => setStates((s) => ({ ...s, [state.key]: state })))
 
   const mine = root ? (all[root] ?? { tabs: [], active: null }) : null
   const keyOf = (id: string) => `${root}#${id}`
@@ -71,7 +71,10 @@ export function useTabs(root: string | null, active: boolean, ports: DevPort[] |
 
   /** Closes a tab and lets its page go; the tab beside it is picked. */
   const close = (id: string) => {
-    call('browserClose', keyOf(id))
+    const key = keyOf(id)
+    call('browserClose', key)
+    // Its page is gone, and with it what it showed (its icon a data URL).
+    setStates(({ [key]: _, ...rest }) => rest)
     update((f) => {
       const i = f.tabs.findIndex((t) => t.id === id)
       const tabs = f.tabs.filter((t) => t.id !== id)

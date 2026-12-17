@@ -22,6 +22,15 @@ extension NSView {
         let rect = CGRect(x: page.minX * s, y: page.minY * s, width: page.width * s, height: page.height * s)
         return CGRect(x: rect.minX, y: isFlipped ? rect.minY : bounds.height - rect.maxY, width: rect.width, height: rect.height)
     }
+
+    /// Lays `view` over this page at `rect` (page coordinates), as a sibling in the view holding
+    /// the page rather than inside it: a web view inside another hands it the keys it doesn't
+    /// use, and the outer one hands them back to the window, round and round.
+    func overlay(_ view: NSView, at rect: CGRect) {
+        guard let holder = superview else { return }
+        if view.superview !== holder { holder.addSubview(view, positioned: .above, relativeTo: self) }
+        view.frame = convert(frame(fromPage: rect), to: holder)
+    }
 }
 
 extension CGRect {

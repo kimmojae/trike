@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
-import { call, on, type FileContent } from './bridge'
+import { call, on, touches, type FileContent } from './bridge'
 import { FindBar, type FindQuery, type FindResult } from './find/FindBar'
 import { useDomFind } from './find/domFind'
 import { useFind, useNativeFind } from './find/useFind'
@@ -11,6 +11,8 @@ import { ImageView, isImage } from './ImageView'
 import { QuickLook, isQuickLook } from './QuickLook'
 import { AudioView, isAudio } from './AudioView'
 import { formatSize } from './files'
+import { parentOf } from './paths'
+import { dragPointer } from './dragPointer'
 import { Notice } from './Notice'
 import { useStored } from './useStored'
 import { FileQuestion, FileText, FileX, Folder } from 'lucide-react'
@@ -20,7 +22,7 @@ import styles from './FilePane.module.css'
 export type View = 'preview' | 'split' | 'source'
 
 export const isMarkdown = (path: string) => /\.(md|markdown|mdown|mkd)$/i.test(path)
-export const isHtml = (path: string) => /\.html?$/i.test(path)
+const isHtml = (path: string) => /\.html?$/i.test(path)
 const isSvg = (path: string) => /\.svg$/i.test(path)
 /** Files shown rendered by default, with their source a click away. */
 export const isRendered = (path: string) => isMarkdown(path) || isHtml(path) || isSvg(path)
@@ -33,7 +35,7 @@ export function FilePane({ path, root, view, covered, findAt, onOpenFile }: {
   view: View
   /** Something lies over the card (⌘P), so a rendered HTML page steps aside. */
   covered: boolean
-  /** Open ⌘F's bar at this match: a line picked in ⌘⇧F's results. */
+  /** Open ⌘F's bar at this match: a line picked in ⇧⌘F's results. */
   findAt: { query: FindQuery; index: number } | null
   onOpenFile: (path: string) => void
 }) {
@@ -76,7 +78,7 @@ export function FilePane({ path, root, view, covered, findAt, onOpenFile }: {
     let current = true
     const read = () => call<FileContent>('readFile', path).then((c) => current && setContent(c))
     read()
-    const off = on('fsChanged', ({ paths }) => paths.includes(path) && read())
+    const off = on('fsChanged', (change) => touches(change, path) && read())
     return () => {
       current = false
       off()
@@ -117,7 +119,7 @@ export function FilePane({ path, root, view, covered, findAt, onOpenFile }: {
         {findBar}
         <div className={styles.body} ref={body}>
           {html ? (
-            <HtmlPreview path={path} readAccess={root ?? path.slice(0, path.lastIndexOf('/'))} covered={covered} />
+            <HtmlPreview path={path} readAccess={root ?? parentOf(path)} covered={covered} />
           ) : image ? (
             <ImageView path={path} size={content?.size ?? null} />
           ) : audio ? (
@@ -178,22 +180,14 @@ function useSplit() {
     },
   })
   const startResize = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const handle = event.currentTarget
     const rect = box.current?.getBoundingClientRect()
     if (!rect) return
-    handle.setPointerCapture(event.pointerId)
     document.documentElement.classList.add(styles.resizing)
-    const move = (e: PointerEvent) =>
-      setRatio(Math.min(1 - SPLIT_MIN, Math.max(SPLIT_MIN, (e.clientX - rect.left) / rect.width)))
-    const end = () => {
-      document.documentElement.classList.remove(styles.resizing)
-      handle.removeEventListener('pointermove', move)
-      handle.removeEventListener('pointerup', end)
-      handle.removeEventListener('pointercancel', end)
-    }
-    handle.addEventListener('pointermove', move)
-    handle.addEventListener('pointerup', end)
-    handle.addEventListener('pointercancel', end)
+    dragPointer(
+      event,
+      (e) => setRatio(Math.min(1 - SPLIT_MIN, Math.max(SPLIT_MIN, (e.clientX - rect.left) / rect.width))),
+      () => document.documentElement.classList.remove(styles.resizing),
+    )
   }
   return { box, ratio, startResize, reset: () => setRatio(0.5) }
 }

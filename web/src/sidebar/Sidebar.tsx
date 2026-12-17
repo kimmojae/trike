@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { call, type Item } from '../bridge'
+import { nameOf } from '../paths'
 import { iconFor } from './icons'
 import { Tree, treeEdit } from './Tree'
 import { BranchMenu } from './BranchMenu'
@@ -8,8 +9,6 @@ import { ChevronsDownUp, FilePlus, FolderPlus, GitBranch, RotateCw } from 'lucid
 
 // An open item dragged within the list, set apart from a tree row or a file from Finder.
 const ITEM_TYPE = 'application/x-trike-item'
-
-export const nameOf = (path: string) => path.split('/').filter(Boolean).pop() ?? path
 
 /** Where one open folder stands: its open subfolders, its file tabs and the file shown. */
 export type TreeState = {
@@ -22,9 +21,6 @@ export type TreeState = {
   recent: string[]
 }
 
-/** `path` with the home folder as ~. */
-export const tilde = (path: string, home: string) => (path.startsWith(home + '/') ? '~' + path.slice(home.length) : path)
-
 /** Everything open in the window, Rex-session style, then the picked folder's tree. */
 export function Sidebar({ items, allItems, selected, home, tree, panel, onToggle, onCollapse, onOpen, onPin, onCreated, onMoved, onRemoved }: {
   /** The items shown: all of them, or the work folder's alone. */
@@ -34,7 +30,7 @@ export function Sidebar({ items, allItems, selected, home, tree, panel, onToggle
   home: string
   selected: Item | null
   tree: TreeState | null
-  /** Shown in place of the tree: the changed files in changes mode, or ⌘⇧F's search. */
+  /** Shown in place of the tree: the changed files in changes mode, or ⇧⌘F's search. */
   panel: ReactNode
   onToggle: (path: string) => void
   /** Every folder of the tree closed. */

@@ -2,14 +2,15 @@ import { useEffect, useMemo, useState } from 'react'
 import { Command } from 'cmdk'
 import { call, type MenuCommand } from './bridge'
 import { iconFor } from './sidebar/icons'
-import { nameOf } from './sidebar/Sidebar'
-import styles from './QuickOpen.module.css'
-import { Search } from 'lucide-react'
+import { nameOf, parentOf } from './paths'
+import { Highlight, Palette } from './Palette'
+import styles from './Palette.module.css'
 
 const LIMIT = 50
 
-// The last list of each folder, shown at once while it is read again.
+// The last list of the folders searched lately, shown at once while it is read again.
 const lists = new Map<string, string[]>()
+const LISTS_KEPT = 3
 // The menu's commands as last read, shown while they're read again: Settings can turn some on.
 let menuCommands: MenuCommand[] = []
 
@@ -53,7 +54,9 @@ export function QuickOpen({ root, recent, commands, onOpen, onRun, onClose }: {
     if (!root) return
     let live = true
     call<string[]>('listFiles', root).then((list) => {
+      lists.delete(root)
       lists.set(root, list ?? [])
+      if (lists.size > LISTS_KEPT) lists.delete(lists.keys().next().value!)
       if (live) setFiles(list ?? [])
     })
     return () => {
@@ -92,70 +95,37 @@ export function QuickOpen({ root, recent, commands, onOpen, onRun, onClose }: {
   }, [files, query, recent, root])
 
   return (
-    <div className={styles.backdrop} onMouseDown={onClose}>
-      <Command
-        className={styles.palette}
-        shouldFilter={false}
-        loop
-        label={inCommands ? 'Commands' : 'Go to File'}
-        onMouseDown={(event) => event.stopPropagation()}
-        onKeyDown={(event) => event.key === 'Escape' && onClose()}
-      >
-        <div className={styles.search}>
-          <Search size={15} />
-          <Command.Input
-            autoFocus
-            value={query}
-            onValueChange={setQuery}
-            placeholder={root ? 'Go to file, or > for commands' : 'Run a command'}
-          />
-          {root && !inCommands && <span className={styles.scope}>in {nameOf(root)}</span>}
-        </div>
-        <Command.List className={styles.list}>
-          <Command.Empty className={styles.empty}>{inCommands ? 'No commands match.' : 'No files match.'}</Command.Empty>
-          {inCommands && found.map(({ command, hit }) => (
-            <Command.Item key={command.id} value={command.id} className={styles.item} onSelect={() => onRun(command.id)}>
-              <span className={styles.name}>
-                <Highlight text={command.title} hit={hit} />
-              </span>
-              <span className={styles.dir}>{command.menu}</span>
-              {command.key && <kbd className={styles.key}>{command.key}</kbd>}
-            </Command.Item>
-          ))}
-          {!inCommands && results.map(({ path, hit }) => {
-            const name = nameOf(path)
-            const dir = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''
-            return (
-              <Command.Item key={path} value={path} className={styles.item} onSelect={() => onOpen(`${root}/${path}`)}>
-                <img src={iconFor(name, false)} alt="" />
-                <span className={styles.name}>
-                  <Highlight text={name} hit={hit} />
-                </span>
-                <span className={styles.dir}>{dir}</span>
-              </Command.Item>
-            )
-          })}
-        </Command.List>
-        <div className={styles.footer}>
-          <span>
-            <kbd>↵</kbd> {inCommands ? 'Run' : 'Open'}
+    <Palette
+      label={inCommands ? 'Commands' : 'Go to File'}
+      query={query}
+      onQuery={setQuery}
+      placeholder={root ? 'Go to file, or > for commands' : 'Run a command'}
+      scope={root && !inCommands && <span className={styles.scope}>in {nameOf(root)}</span>}
+      empty={inCommands ? 'No commands match.' : 'No files match.'}
+      action={inCommands ? 'Run' : 'Open'}
+      onClose={onClose}
+    >
+      {inCommands && found.map(({ command, hit }) => (
+        <Command.Item key={command.id} value={command.id} className={styles.item} onSelect={() => onRun(command.id)}>
+          <span className={styles.name}>
+            <Highlight text={command.title} hit={hit} />
           </span>
-          <span>
-            <kbd>esc</kbd> Close
-          </span>
-        </div>
-      </Command>
-    </div>
-  )
-}
-
-function Highlight({ text, hit }: { text: string; hit: [number, number] | null }) {
-  if (!hit) return text
-  return (
-    <>
-      {text.slice(0, hit[0])}
-      <b>{text.slice(hit[0], hit[1])}</b>
-      {text.slice(hit[1])}
-    </>
+          <span className={styles.dir}>{command.menu}</span>
+          {command.key && <kbd className={styles.key}>{command.key}</kbd>}
+        </Command.Item>
+      ))}
+      {!inCommands && results.map(({ path, hit }) => {
+        const name = nameOf(path)
+        return (
+          <Command.Item key={path} value={path} className={styles.item} onSelect={() => onOpen(`${root}/${path}`)}>
+            <img src={iconFor(name, false)} alt="" />
+            <span className={styles.name}>
+              <Highlight text={name} hit={hit} />
+            </span>
+            <span className={styles.dir}>{parentOf(path)}</span>
+          </Command.Item>
+        )
+      })}
+    </Palette>
   )
 }

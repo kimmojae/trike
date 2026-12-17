@@ -20,8 +20,7 @@ enum FileIndex {
         var files: [String] = []
         let prefix = root.standardizedFileURL.path.count + 1
         while let url = walker.nextObject() as? URL, files.count < maxFiles {
-            let isDir = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
-            if isDir {
+            if url.isFolder {
                 if skipped.contains(url.lastPathComponent) || walker.level >= maxDepth { walker.skipDescendants() }
             } else if url.lastPathComponent != ".DS_Store" {
                 files.append(String(url.standardizedFileURL.path.dropFirst(prefix)))

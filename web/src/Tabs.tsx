@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { call } from './bridge'
 import { iconFor } from './sidebar/icons'
-import { nameOf } from './sidebar/Sidebar'
+import { nameOf } from './paths'
 import styles from './Tabs.module.css'
 import { X } from 'lucide-react'
 

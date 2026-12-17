@@ -12,8 +12,7 @@ export function useShortcuts(items: Item[], foldTree: () => void) {
     const onKey = (event: KeyboardEvent) => {
       if (!event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return
       if (event.key === 'ArrowLeft') {
-        const target = event.target as HTMLElement
-        if (target.isContentEditable || target.closest('input, textarea')) return
+        if (isTyping(event.target)) return
         event.preventDefault()
         latest.current.foldTree()
         return
@@ -26,4 +25,10 @@ export function useShortcuts(items: Item[], foldTree: () => void) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+}
+
+/** A key pressed at `target` is for a text field or an editor, not for the window. */
+export const isTyping = (target: EventTarget | null) => {
+  const el = target as HTMLElement
+  return el.isContentEditable || !!el.closest('input, textarea')
 }

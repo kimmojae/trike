@@ -5,8 +5,8 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirro
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { markdown } from '@codemirror/lang-markdown'
 import { tags as t } from '@lezer/highlight'
-import { call } from '../bridge'
-import { compile } from '../find/domFind'
+import { call, errorText } from '../bridge'
+import { compile, matchAll } from '../find/domFind'
 import type { FindQuery, FindResult } from '../find/FindBar'
 import styles from './MarkdownEditor.module.css'
 
@@ -19,10 +19,26 @@ const SAVE_AFTER_MS = 600
 
 // The texts written from here lately, by file, kept while the editor comes and goes (preview,
 // source, another tab): the file holding one of them is our own save read back, however late,
-// and never someone else's change.
+// and never someone else's change. A read lags a save or two at most, so the last few are kept,
+// and a file's are let go a minute after its editor closed, when no read of them is still coming.
 const written = new Map<string, string[]>()
-const wrote = (path: string, text: string) => written.set(path, [...(written.get(path) ?? []).slice(-19), text])
+const KEEP_WRITTEN = 5
+const FORGET_AFTER_MS = 60_000
+const forgetting = new Map<string, ReturnType<typeof setTimeout>>()
+const wrote = (path: string, text: string) =>
+  written.set(path, [...(written.get(path) ?? []).slice(1 - KEEP_WRITTEN), text])
 const ours = (path: string, text: string) => written.get(path)?.includes(text) ?? false
+const keepWritten = (path: string) => {
+  clearTimeout(forgetting.get(path))
+  forgetting.delete(path)
+}
+const forgetWritten = (path: string) => {
+  keepWritten(path)
+  forgetting.set(path, setTimeout(() => {
+    written.delete(path)
+    forgetting.delete(path)
+  }, FORGET_AFTER_MS))
+}
 
 type Match = { from: number; to: number }
 
@@ -61,7 +77,7 @@ const markdownColours = HighlightStyle.define([
 const theme = EditorView.theme({
   '&': { height: '100%', color: 'var(--super-tt-fg)', backgroundColor: 'transparent' },
   '&.cm-focused': { outline: 'none' },
-  '.cm-scroller': { fontFamily: 'var(--code-font, ui-monospace), ui-monospace, Menlo, monospace', fontSize: '12px', lineHeight: '20px' },
+  '.cm-scroller': { fontFamily: 'var(--code-font, ui-monospace), ui-monospace, Menlo, monospace', fontSize: 'calc(12px * var(--text-scale, 1))', lineHeight: 'calc(20px * var(--text-scale, 1))' },
   '.cm-content': { padding: '4px 24px 16px 0', caretColor: 'var(--super-accent)' },
   '.cm-cursor': { borderLeftColor: 'var(--super-accent)', borderLeftWidth: '2px' },
   '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': { backgroundColor: 'var(--super-tt-selection) !important' },
@@ -137,7 +153,7 @@ export function MarkdownEditor({ path, text, onSaved, onChange, control, find, o
           return
         }
       } catch (error) {
-        setProblem(error instanceof Error ? error.message : String(error))
+        setProblem(errorText(error))
       }
     })
   }
@@ -185,16 +201,7 @@ export function MarkdownEditor({ path, text, onSaved, onChange, control, find, o
       report.current({ count: 0, current: undefined, invalid: pattern === 'invalid' })
       return
     }
-    const doc = v.state.doc.toString()
-    const found: Match[] = []
-    pattern.lastIndex = 0
-    for (let m = pattern.exec(doc); m && found.length < 10000; m = pattern.exec(doc)) {
-      if (!m[0]) {
-        pattern.lastIndex++
-        continue
-      }
-      found.push({ from: m.index, to: m.index + m[0].length })
-    }
+    const found = matchAll(pattern, v.state.doc.toString()).map(([from, to]) => ({ from, to }))
     matches.current = found
     let index: number | undefined
     if (found.length) {
@@ -236,6 +243,7 @@ export function MarkdownEditor({ path, text, onSaved, onChange, control, find, o
   useEffect(() => {
     base.current = text
     setDisk(null)
+    keepWritten(path)
     const v = new EditorView({
       parent: parent.current!,
       state: EditorState.create({
@@ -277,6 +285,7 @@ export function MarkdownEditor({ path, text, onSaved, onChange, control, find, o
       }
       v.destroy()
       view.current = null
+      forgetWritten(path)
     }
   }, [path])
 

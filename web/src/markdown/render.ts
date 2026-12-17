@@ -7,9 +7,10 @@ import { tex } from '@mdit/plugin-tex'
 import { full as emoji } from 'markdown-it-emoji'
 import { parse as parseYaml } from 'yaml'
 import DOMPurify from 'dompurify'
+import { parentOf } from '../paths'
 import { mathPlaceholder } from './math'
 
-export type Heading = { level: number; id: string; text: string }
+type Heading = { level: number; id: string; text: string }
 
 // GitHub's heading ids: lower case, punctuation dropped, spaces as hyphens. Letters of any
 // script stay, so `## 설치` is `#설치` like on GitHub.
@@ -108,7 +109,7 @@ export function renderMarkdown(source: string, path: string): { html: string; he
       headings.push({ level: Number(token.tag.slice(1)), id: String(id), text })
     }
   })
-  baseDir = path.slice(0, path.lastIndexOf('/'))
+  baseDir = parentOf(path)
   // The source may hold any HTML; keep what a document needs and drop scripts and handlers.
   const html = DOMPurify.sanitize(table + md.renderer.render(tokens, md.options, {}))
   return { html, headings }

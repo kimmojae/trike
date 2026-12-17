@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { parsePatchFiles, registerCustomTheme, type CodeViewItem, type FileDiffMetadata } from '@pierre/diffs'
 import { CodeView, useSearchState, type CodeViewHandle, type SearchSession } from '@pierre/diffs/react'
-import { call, on, type Changes, type FileContent } from '../bridge'
+import { call, useBridgeEvent, type Changes, type FileContent } from '../bridge'
 import { FindBar, initialQuery, rememberQuery } from '../find/FindBar'
 import { rexTheme } from '../code/rexTheme'
 import { isImage } from '../ImageView'
@@ -108,18 +108,14 @@ export function DiffView({ changes, diffStyle, wrap, light, target }: {
   }, [target])
 
   // ⌘F searches every file's lines, the ones scrolled out of sight too.
-  useEffect(
-    () =>
-      on('find', (action) => {
-        const v = view.current
-        if (!v) return
-        if (action === 'open') {
-          // An open bar keeps its query; a new one starts from the selection or the last query.
-          v.openSearch({ mode: 'find', scope: 'all', query: v.isSearchOpen() ? undefined : initialQuery().text })
-        } else if (v.isSearchOpen()) v.navigateSearch(action)
-      }),
-    [],
-  )
+  useBridgeEvent('find', (action) => {
+    const v = view.current
+    if (!v) return
+    if (action === 'open') {
+      // An open bar keeps its query; a new one starts from the selection or the last query.
+      v.openSearch({ mode: 'find', scope: 'all', query: v.isSearchOpen() ? undefined : initialQuery().text })
+    } else if (v.isSearchOpen()) v.navigateSearch(action)
+  })
 
   return (
     <CodeView

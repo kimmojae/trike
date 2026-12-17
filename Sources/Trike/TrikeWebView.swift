@@ -7,20 +7,77 @@ final class TrikeWebView: WKWebView {
     private var drag: [CGRect] = []
     private var holes: [CGRect] = []
 
-    func setDragRegions(_ regions: [String: Any]) {
+    /// A window the page fills under a transparent title bar, called and kept where it was left
+    /// by `name`.
+    static func window(_ name: String, size: NSSize, minSize: NSSize) -> (NSWindow, TrikeWebView) {
+        let config = WKWebViewConfiguration()
+        config.setURLSchemeHandler(WebSchemeHandler(), forURLScheme: WebSchemeHandler.scheme)
+        let webView = TrikeWebView(frame: .zero, configuration: config)
+        webView.isInspectable = true
+        // Let the window colour show until the page paints, instead of a white flash.
+        webView.setValue(false, forKey: "drawsBackground")
+
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                              backing: .buffered, defer: false)
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        // An empty toolbar makes the title bar as tall as Rex's, with the traffic lights in
+        // the same place, in line with the page's title. Clicks there still go to the page.
+        window.toolbar = NSToolbar(identifier: name)
+        window.toolbarStyle = .unified
+        window.titlebarSeparatorStyle = .none
+        window.title = name
+        window.minSize = minSize
+        window.isReleasedWhenClosed = false
+        // The page in a view of its own, so the views laid over it (Overlay.swift) sit beside it.
+        let holder = NSView()
+        webView.autoresizingMask = [.width, .height]
+        holder.addSubview(webView)
+        window.contentView = holder
+        webView.frame = holder.bounds
+        window.initialFirstResponder = webView
+        window.setFrameAutosaveName(name)
+        if !window.setFrameUsingName(name) { window.center() }
+        return (window, webView)
+    }
+
+    /// Hands the page an event (`on(type, …)` in web/src/bridge.ts).
+    func emit(_ type: String, _ payload: Any?) {
+        callAsyncJavaScript("window.trike?.emit(type, payload)",
+                            arguments: ["type": type, "payload": payload ?? NSNull()], in: nil, in: .page)
+    }
+
+    /// Answers a call from the page (`call(name, args)` in web/src/bridge.ts) with what `handle`
+    /// returns, or the problem it throws. The page's drag regions are taken here, for any page.
+    func answer(_ message: WKScriptMessage,
+                _ handle: @MainActor (_ name: String, _ args: Any?) async throws -> Any?) async -> (Any?, String?) {
+        guard let body = message.body as? [String: Any], let name = body["name"] as? String else {
+            return (nil, "bad message")
+        }
+        if name == "dragRegions" {
+            setDragRegions(body["args"] as? [String: Any] ?? [:])
+            return (nil, nil)
+        }
+        do {
+            return (try await handle(name, body["args"]), nil)
+        } catch let problem as Problem {
+            return (nil, problem.message)
+        } catch {
+            return (nil, error.localizedDescription)
+        }
+    }
+
+    private func setDragRegions(_ regions: [String: Any]) {
         func rects(_ key: String) -> [CGRect] {
-            (regions[key] as? [[String: Double]] ?? []).map {
-                CGRect(x: $0["x"] ?? 0, y: $0["y"] ?? 0, width: $0["width"] ?? 0, height: $0["height"] ?? 0)
-            }
+            (regions[key] as? [[String: Double]] ?? []).compactMap { CGRect(page: $0) }
         }
         drag = rects("drag")
         holes = rects("holes")
     }
 
     override func mouseDown(with event: NSEvent) {
-        let p = convert(event.locationInWindow, from: nil)
-        // Page coordinates start at the top left, in the page's pixels.
-        let point = CGPoint(x: p.x / pageScale, y: (isFlipped ? p.y : bounds.height - p.y) / pageScale)
+        let point = pagePoint(fromWindow: event.locationInWindow)
         guard drag.contains(where: { $0.contains(point) }), !holes.contains(where: { $0.contains(point) }) else {
             return super.mouseDown(with: event)
         }
@@ -44,7 +101,7 @@ final class TrikeWebView: WKWebView {
         default: nil
         }
         guard let phase else { return }
-        callAsyncJavaScript("window.trike?.emit('swipe', phase)", arguments: ["phase": phase], in: nil, in: .page)
+        emit("swipe", phase)
     }
 
     // MARK: Files dropped on the window
@@ -94,4 +151,17 @@ final class TrikeWebView: WKWebView {
         default: window?.performZoom(nil)
         }
     }
+}
+
+/// Why a call from the page couldn't be done, as the page is told.
+struct Problem: Error {
+    let message: String
+
+    init(_ message: String) { self.message = message }
+}
+
+/// A call's `args` as it needs them, else `problem` for the page.
+func arg<T>(_ args: Any?, _ problem: String) throws(Problem) -> T {
+    guard let value = args as? T else { throw Problem(problem) }
+    return value
 }

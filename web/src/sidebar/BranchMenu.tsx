@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { call, type BranchList } from '../bridge'
-import { tilde } from './Sidebar'
+import { call, errorText, type BranchList } from '../bridge'
+import { tilde } from '../paths'
+import { Popover, PopoverDivider } from '../Popover'
 import styles from './BranchMenu.module.css'
 import { Check, Search } from 'lucide-react'
 
@@ -63,7 +64,7 @@ export function BranchMenu({ path, anchor, home, onClose }: {
     setProblem(null)
     call('switchBranch', { path, branch: row.name })
       .then(onClose)
-      .catch((error) => setProblem(error instanceof Error ? error.message : String(error)))
+      .catch((error) => setProblem(errorText(error)))
       .finally(() => setBusy(false))
   }
 
@@ -97,37 +98,40 @@ export function BranchMenu({ path, anchor, home, onClose }: {
     )
   }
 
-  const outside = (event: React.PointerEvent) => event.target === event.currentTarget && onClose()
-  // Shown once the branches are read, so it opens at its size instead of growing into it.
-  if (!list) return <div className={styles.backdrop} onPointerDown={outside} />
-
+  // Shown once the branches are read.
   return (
-    <div className={styles.backdrop} onPointerDown={outside}>
-      <div ref={box} className={styles.menu} style={{ top: anchor.bottom + 4, left, width }} tabIndex={-1} onKeyDown={onKeyDown}>
-        {filtering && (
-          <label className={styles.search}>
-            <Search size={12} />
-            <input autoFocus value={query} placeholder="Filter branches" spellCheck={false} onChange={(e) => setQuery(e.target.value)} />
-          </label>
+    <Popover
+      ref={box}
+      className={styles.menu}
+      style={{ top: anchor.bottom + 4, left, width }}
+      ready={!!list}
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
+      onClose={onClose}
+    >
+      {filtering && (
+        <label className={styles.search}>
+          <Search size={12} />
+          <input autoFocus value={query} placeholder="Filter branches" spellCheck={false} onChange={(e) => setQuery(e.target.value)} />
+        </label>
+      )}
+      <div className={styles.list}>
+        {branches.length > 0 && (
+          <>
+            <div className={styles.heading}>Branches</div>
+            {branches.map(item)}
+          </>
         )}
-        <div className={styles.list}>
-          {branches.length > 0 && (
-            <>
-              <div className={styles.heading}>Branches</div>
-              {branches.map(item)}
-            </>
-          )}
-          {worktrees.length > 0 && (
-            <>
-              {branches.length > 0 && <div className={styles.divider} />}
-              <div className={styles.heading}>Worktrees</div>
-              {worktrees.map(item)}
-            </>
-          )}
-          {!rows.length && <div className={styles.empty}>No branch matches.</div>}
-        </div>
-        {problem && <div className={styles.problem}>{problem}</div>}
+        {worktrees.length > 0 && (
+          <>
+            {branches.length > 0 && <PopoverDivider />}
+            <div className={styles.heading}>Worktrees</div>
+            {worktrees.map(item)}
+          </>
+        )}
+        {!rows.length && <div className={styles.empty}>No branch matches.</div>}
       </div>
-    </div>
+      {problem && <div className={styles.problem}>{problem}</div>}
+    </Popover>
   )
 }

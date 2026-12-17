@@ -3,7 +3,9 @@ import WebKit
 
 /// The browser mode's pages: a native web view laid over the card where the page leaves room
 /// for it, one per open folder so each keeps its page and history. A dev server's page may
-/// refuse to load in a frame, so it gets a web view of its own rather than an iframe.
+/// refuse to load in a frame, so it gets a web view of its own rather than an iframe. One left
+/// hidden a while lets its page go, so pages not looked at don't keep running; it loads again
+/// at the same address once shown.
 @MainActor
 final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
     private weak var host: NSView?
@@ -13,9 +15,14 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
     private var readAccess: [String: URL] = [:]
     private var observations: [String: [NSKeyValueObservation]] = [:]
     private var styles: [String: String] = [:]
-    /// Each page's icon as a data URL, and the host it came from: kept while the browser stays
-    /// on that site, so it doesn't blink between its pages.
+    /// Each page's icon as a data URL, and the site (host and port) it came from: kept while the
+    /// browser stays on that site, so it doesn't blink between its pages, and not fetched again.
     private var icons: [String: (host: String, url: String)] = [:]
+    /// When each hidden view was hidden, and the address of each let go, to load once shown.
+    private var hiddenSince: [String: Date] = [:]
+    private var resume: [String: URL] = [:]
+    private var sweep: Timer?
+    private static let keepHidden: TimeInterval = 5 * 60
     /// Tells the page where a folder's browser is: its address, title, history and errors.
     var onState: ((_ state: [String: Any]) -> Void)?
 
@@ -33,15 +40,44 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
             styles[key] = style
             addStyle(style, to: view)
         }
-        for (other, otherView) in views where other != key { otherView.isHidden = true }
-        if let host { view.frame = host.frame(fromPage: rect) }
+        for (other, otherView) in views where other != key { conceal(other, otherView) }
+        host?.overlay(view, at: rect)
         view.isHidden = false
+        hiddenSince[key] = nil
         if let readAccess { self.readAccess[key] = readAccess }
-        if let url, view.url == nil { load(view, key, url) }
+        if view.url == nil, let target = resume.removeValue(forKey: key) ?? url { load(view, key, target) }
     }
 
     func hide() {
-        views.values.forEach { $0.isHidden = true }
+        views.forEach { conceal($0.key, $0.value) }
+    }
+
+    private func conceal(_ key: String, _ view: WKWebView) {
+        view.isHidden = true
+        if hiddenSince[key] == nil { hiddenSince[key] = Date() }
+        if sweep == nil {
+            sweep = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.letGo() }
+            }
+        }
+    }
+
+    /// Lets go of the pages hidden longer than `keepHidden`, keeping where each was.
+    private func letGo() {
+        let now = Date()
+        for (key, since) in hiddenSince where now.timeIntervalSince(since) > Self.keepHidden {
+            guard let view = views.removeValue(forKey: key) else { continue }
+            resume[key] = view.url ?? requested[key]
+            view.removeFromSuperview()
+            observations[key] = nil
+            hiddenSince[key] = nil
+            // Its style goes in again with the next view.
+            styles[key] = nil
+        }
+        if hiddenSince.isEmpty {
+            sweep?.invalidate()
+            sweep = nil
+        }
     }
 
     /// Lets go of the browser of `key`, a tab closed, and its page.
@@ -53,10 +89,17 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
         readAccess[key] = nil
         icons[key] = nil
         styles[key] = nil
+        hiddenSince[key] = nil
+        resume[key] = nil
     }
 
     func go(key: String, action: String, url: String?) {
-        guard let view = views[key] ?? (action == "load" ? make(key) : nil) else { return }
+        guard let view = views[key] ?? (action == "load" || resume[key] != nil ? make(key) : nil) else { return }
+        // A page let go comes back where it was, whatever was asked.
+        if view.url == nil, action != "load", let last = resume.removeValue(forKey: key) {
+            load(view, key, last)
+            return emit(key)
+        }
         switch action {
         case "back": view.goBack()
         case "forward": view.goForward()
@@ -131,7 +174,6 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
         view.layer?.maskedCorners = view.isFlipped
             ? [.layerMinXMaxYCorner, .layerMaxXMaxYCorner]
             : [.layerMinXMinYCorner, .layerMaxXMinYCorner]
-        host?.addSubview(view)
         views[key] = view
         observations[key] = [
             watch(view, \.url, key), watch(view, \.title, key), watch(view, \.isLoading, key),
@@ -173,14 +215,20 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         guard let key = key(of: webView) else { return }
         errors[key] = nil
-        if icons[key]?.host != webView.url?.host { icons[key] = nil }
+        if icons[key]?.host != Self.site(of: webView.url) { icons[key] = nil }
         emit(key)
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        guard let key = key(of: webView), let page = webView.url, let host = page.host,
-              page.scheme == "http" || page.scheme == "https" else { return }
+        guard let key = key(of: webView), let page = webView.url, let host = Self.site(of: page),
+              page.scheme == "http" || page.scheme == "https", icons[key]?.host != host else { return }
         Task { await findIcon(webView, key, page, host) }
+    }
+
+    /// Where a page is for its icon: its host and port, as two dev servers on localhost differ.
+    private static func site(of url: URL?) -> String? {
+        guard let host = url?.host() else { return nil }
+        return url?.port.map { "\(host):\($0)" } ?? host
     }
 
     /// The icon the page names in its head, else the site's /favicon.ico, sent small.
@@ -194,8 +242,8 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
         for url in candidates {
             guard let (data, _) = try? await URLSession.shared.data(from: url),
                   let image = NSImage(data: data), let png = image.png(side: 32) else { continue }
-            guard views[key] === view, view.url?.host == host else { return }
-            icons[key] = (host, "data:image/png;base64," + png.base64EncodedString())
+            guard views[key] === view, Self.site(of: view.url) == host else { return }
+            icons[key] = (host, png.pngDataURL)
             emit(key)
             return
         }
@@ -212,13 +260,28 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
 extension NSImage {
     /// The image drawn in a square `side` pixels across, as PNG.
     func png(side: Int) -> Data? {
-        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side,
-                                         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        NSBitmapImageRep.drawn(side, side) { draw(in: NSRect(x: 0, y: 0, width: side, height: side)) }?
+            .representation(using: .png, properties: [:])
+    }
+}
+
+extension NSBitmapImageRep {
+    /// A clear bitmap `width` by `height` pixels with `draw` drawn in it, taking `size` points
+    /// (one point a pixel unless given).
+    static func drawn(_ width: Int, _ height: Int, size: NSSize? = nil, _ draw: () -> Void) -> NSBitmapImageRep? {
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8,
+                                         samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                         bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        if let size { rep.size = size }
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-        draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+        draw()
         NSGraphicsContext.restoreGraphicsState()
-        return rep.representation(using: .png, properties: [:])
+        return rep
     }
+}
+
+extension Data {
+    /// These PNG bytes as a data URL the page can show.
+    var pngDataURL: String { "data:image/png;base64," + base64EncodedString() }
 }

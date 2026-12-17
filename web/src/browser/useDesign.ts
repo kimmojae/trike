@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { on } from '../bridge'
-import { nameOf } from '../sidebar/Sidebar'
-import { useStored } from '../useStored'
+import { useBridgeEvent } from '../bridge'
+import { nameOf } from '../paths'
+import { useStoredByFolder } from '../useStored'
 import { toURL, useBrowser } from './useBrowser'
 import { isCanvas, openCanvasNamed, repoCanvas } from './doop'
 
@@ -25,14 +25,10 @@ export function useDesign(root: string | null, wanted: boolean, setting: string 
     if (!root || root in named) return
     repoCanvas(root).then((link) => setNamed((all) => ({ ...all, [root]: link })))
   }, [root, named])
-  useEffect(
-    () =>
-      on('fsChanged', ({ item, paths }) => {
-        if (paths.some((p) => p === `${item}/AGENTS.md` || p === `${item}/CLAUDE.md`))
-          setNamed((all) => Object.fromEntries(Object.entries(all).filter(([r]) => r !== item)))
-      }),
-    [],
-  )
+  useBridgeEvent('fsChanged', ({ item, paths, all }) => {
+    if (all || paths.some((p) => p === `${item}/AGENTS.md` || p === `${item}/CLAUDE.md`))
+      setNamed((all) => Object.fromEntries(Object.entries(all).filter(([r]) => r !== item)))
+  })
 
   const doop = setting ? (root && named[root] && originOf(named[root]!)) || toURL(setting) : null
   const active = wanted && !!doop
@@ -41,7 +37,7 @@ export function useDesign(root: string | null, wanted: boolean, setting: string 
 
   // The canvas shown is the folder's from now on; only canvases count, anything else is looked
   // up again.
-  const [shown, setShown] = useStored<Record<string, string>>('design', {}, {
+  const [shown, setShown] = useStoredByFolder<string>('design', {
     parse: (saved) =>
       Object.fromEntries(
         Object.entries(JSON.parse(saved) as Record<string, string>).filter(([, url]) => /^https?:\/\/[^/]+\/c\/[^/]+/.test(url)),

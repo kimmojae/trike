@@ -11,7 +11,7 @@ enum Git {
     /// "modified", "added" (new or untracked), "deleted" or "ignored". Ignored folders are
     /// listed once, for the whole folder.
     static func status(at dir: URL) -> [String: String] {
-        guard let top = run(["rev-parse", "--show-toplevel"], in: dir),
+        guard let top = top(of: dir),
               let out = run(["status", "--porcelain=v1", "-z", "--ignored"], in: dir, trim: false) else { return [:] }
         var result: [String: String] = [:]
         var fields = out.split(separator: "\0", omittingEmptySubsequences: true).makeIterator()
@@ -62,7 +62,7 @@ enum Git {
     private static let maxUntrackedBytes = 1_000_000
 
     static func changes(at dir: URL) -> Changes? {
-        guard let top = run(["rev-parse", "--show-toplevel"], in: dir) else { return nil }
+        guard let top = top(of: dir) else { return nil }
         let base = run(["rev-parse", "--verify", "-q", "HEAD"], in: dir) ?? emptyTree
         let scope = ["--", "."]
 
@@ -98,18 +98,46 @@ enum Git {
         let untracked = (run(["ls-files", "--others", "--exclude-standard", "--full-name", "-z"] + scope, in: dir, trim: false) ?? "")
             .split(separator: "\0").prefix(maxUntracked)
         for path in untracked.map(String.init) {
-            let url = URL(filePath: top).appending(path: path)
-            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-            var added = 0
-            if size <= maxUntrackedBytes,
-               let diff = run(["diff", "--no-index", "--no-color", "--no-ext-diff", "--", "/dev/null", path],
-                              in: URL(filePath: top), trim: false, success: [0, 1]) {
-                patch += diff
-                added = diff.split(separator: "\n").count { $0.hasPrefix("+") && !$0.hasPrefix("+++") }
-            }
+            let (diff, added) = newFile(path, in: top)
+            patch += diff
             files.append(Change(path: top + "/" + path, status: "added", added: added, removed: 0))
         }
         return Changes(top: top, files: files, patch: patch)
+    }
+
+    /// A new file's diff against nothing, written here rather than by a git for each file (as
+    /// VS Code does, git is asked for the names alone): every line added, a binary file or one too
+    /// large as git words it. With the number of lines added.
+    private static func newFile(_ path: String, in top: String) -> (String, Int) {
+        let head = "diff --git a/\(path) b/\(path)\nnew file mode 100644\n"
+        let url = URL(filePath: top).appending(path: path)
+        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        guard size <= maxUntrackedBytes, let data = try? Data(contentsOf: url) else { return (head, 0) }
+        if data.isEmpty { return (head, 0) }
+        // As git tells: a NUL in the first 8000 bytes makes it binary.
+        guard !data.prefix(8000).contains(0), let text = String(data: data, encoding: .utf8) else {
+            return (head + "Binary files /dev/null and b/\(path) differ\n", 0)
+        }
+        var lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+        let endsInNewline = text.hasSuffix("\n")
+        if endsInNewline { lines.removeLast() }
+        var diff = head + "--- /dev/null\n+++ b/\(path)\n@@ -0,0 +1,\(lines.count) @@\n"
+        for line in lines { diff += "+" + line + "\n" }
+        if !endsInNewline { diff += "\\ No newline at end of file\n" }
+        return (diff, lines.count)
+    }
+
+    /// How many files `changes(at:)` would list, for the header's badge while the changes aren't
+    /// shown: the same files counted the same way, without the patch.
+    static func changedCount(at dir: URL) -> Int {
+        let base = run(["rev-parse", "--verify", "-q", "HEAD"], in: dir) ?? emptyTree
+        let scope = ["--", "."]
+        // With -z and -M a rename is its new path alone, one file as in `changes`.
+        let tracked = (run(["diff", base, "--name-only", "-z", "-M"] + scope, in: dir, trim: false) ?? "")
+            .split(separator: "\0").count
+        let untracked = (run(["ls-files", "--others", "--exclude-standard", "-z"] + scope, in: dir, trim: false) ?? "")
+            .split(separator: "\0").count
+        return tracked + min(untracked, maxUntracked)
     }
 
     /// The top folder of the repo holding `dir`, or nil outside git.
@@ -124,18 +152,15 @@ enum Git {
             .map { $0.split(separator: "\0").map(String.init) }
     }
 
-    /// The file at `path` as HEAD has it, for showing more lines around a change.
+    /// The file at `path` as HEAD has it, for showing more lines around a change; nil when empty.
     static func headContents(of path: String) -> String? {
-        let url = URL(filePath: path)
-        let dir = url.deletingLastPathComponent()
-        guard let top = run(["rev-parse", "--show-toplevel"], in: dir), path.hasPrefix(top + "/") else { return nil }
-        return run(["show", "HEAD:" + String(path.dropFirst(top.count + 1))], in: dir, trim: false)
+        headData(of: path).flatMap { String(data: $0, encoding: .utf8) }.flatMap { $0.isEmpty ? nil : $0 }
     }
 
     /// The bytes of the file at `path` as HEAD has it, for an image's before in the diff.
     static func headData(of path: String) -> Data? {
         let dir = URL(filePath: path).deletingLastPathComponent()
-        guard let top = run(["rev-parse", "--show-toplevel"], in: dir), path.hasPrefix(top + "/") else { return nil }
+        guard let top = top(of: dir), path.hasPrefix(top + "/") else { return nil }
         return output(["show", "HEAD:" + String(path.dropFirst(top.count + 1))], in: dir)
     }
 
@@ -154,7 +179,7 @@ enum Git {
     }
 
     static func branches(at dir: URL) -> Branches? {
-        guard let top = run(["rev-parse", "--show-toplevel"], in: dir) else { return nil }
+        guard let top = top(of: dir) else { return nil }
         let here = URL(filePath: top).resolvingSymlinksInPath().path
         var worktrees: [(path: String, branch: String?)] = []
         var elsewhere = Set<String>()
@@ -179,38 +204,26 @@ enum Git {
     /// Checks out `branch` in `dir` as `git switch` does; nil when it did, else what git said
     /// (changes that would be overwritten, say).
     static func switchBranch(at dir: URL, to branch: String) -> String? {
-        let process = Process()
-        process.executableURL = URL(filePath: "/usr/bin/git")
-        process.arguments = ["-C", dir.path, "switch", "--no-guess", branch]
-        let errors = Pipe()
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = errors
-        guard (try? process.run()) != nil else { return "git could not run." }
-        let data = errors.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        guard process.terminationStatus != 0 else { return nil }
-        let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let git = Tool.run("/usr/bin/git", ["-C", dir.path, "switch", "--no-guess", branch], errors: true) else {
+            return "git could not run."
+        }
+        guard git.status != 0 else { return nil }
+        let text = String(decoding: git.data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty ? "git switch failed." : text
     }
 
-    private static func run(_ args: [String], in dir: URL, trim: Bool = true, success: Set<Int32> = [0]) -> String? {
+    /// What git printed for `args` in `dir`, trimmed unless asked not to; nil when it failed or
+    /// printed nothing.
+    static func run(_ args: [String], in dir: URL, trim: Bool = true, success: Set<Int32> = [0]) -> String? {
         guard let data = output(args, in: dir, success: success), let text = String(data: data, encoding: .utf8) else { return nil }
         let result = trim ? text.trimmingCharacters(in: .whitespacesAndNewlines) : text
         return result.isEmpty ? nil : result
     }
 
     private static func output(_ args: [String], in dir: URL, success: Set<Int32> = [0]) -> Data? {
-        let process = Process()
-        process.executableURL = URL(filePath: "/usr/bin/git")
         // Trike only reads here, so git mustn't take the index lock to refresh it: a slow status
         // in a large repo would otherwise stop a checkout, or the user's own git, meanwhile.
-        process.arguments = ["--no-optional-locks", "-C", dir.path] + args
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        guard (try? process.run()) != nil else { return nil }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        return success.contains(process.terminationStatus) ? data : nil
+        guard let git = Tool.run("/usr/bin/git", ["--no-optional-locks", "-C", dir.path] + args) else { return nil }
+        return success.contains(git.status) ? git.data : nil
     }
 }

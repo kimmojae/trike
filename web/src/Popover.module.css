@@ -1,0 +1,54 @@
+/* A menu or picker over the window (the branch menu, the spaces menu, a space's symbols). */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+
+.popover {
+  position: fixed;
+  padding: 6px;
+  border: 1px solid rgb(var(--super-border));
+  border-radius: 8px;
+  background: rgb(var(--super-raised));
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.3);
+  font-size: 13px;
+  color: rgb(var(--super-text));
+  animation: drop 0.14s ease-out;
+}
+
+.popover:focus {
+  outline: none;
+}
+
+/* Out from under its anchor, as a macOS menu opens. */
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+/* Up from above it, as the spaces menu opens from the sidebar's foot. */
+.rise {
+  animation-name: rise;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popover {
+    animation: none;
+  }
+}
+
+.divider {
+  height: 1px;
+  margin: 6px 4px;
+  background: rgb(var(--super-border));
+}

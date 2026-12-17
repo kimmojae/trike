@@ -1,6 +1,6 @@
 import { call, type Change } from '../bridge'
 import { iconFor } from '../sidebar/icons'
-import { nameOf } from '../sidebar/Sidebar'
+import { nameOf, parentOf } from '../paths'
 import styles from './ChangeList.module.css'
 
 /** The changed files in the sidebar, in place of the tree (ChangeRow in the Doop design). */
@@ -23,7 +23,6 @@ export function ChangeList({ files, top, selected, onSelect }: {
       </div>
       {files.map((file) => {
         const relative = file.path.slice(top.length + 1)
-        const dir = relative.includes('/') ? relative.slice(0, relative.lastIndexOf('/')) : ''
         return (
           <button
             key={file.path}
@@ -38,7 +37,7 @@ export function ChangeList({ files, top, selected, onSelect }: {
           >
             <img className={styles.icon} src={iconFor(nameOf(file.path), false)} alt="" />
             <span className={styles.name}>{nameOf(file.path)}</span>
-            <span className={styles.dir}>{dir}</span>
+            <span className={styles.dir}>{parentOf(relative)}</span>
             <Stat added={file.added} removed={file.removed} />
             <span className={styles.letter} />
           </button>

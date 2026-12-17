@@ -25,14 +25,14 @@ enum Appearance {
         }
     }
 
+    /// Whether Trike shows dark now, by its own mode or by macOS's.
+    static var isDark: Bool {
+        NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+    }
+
     /// Light while Trike is dark, dark while it's light; from either, back to following macOS.
     static func toggle() {
-        if mode != .auto {
-            set(.auto)
-        } else {
-            let dark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            set(dark ? .light : .dark)
-        }
+        set(mode != .auto ? .auto : isDark ? .light : .dark)
     }
 
     private static var saved: Mode?

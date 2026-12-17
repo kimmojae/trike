@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { call, type Item } from './bridge'
-import { nameOf, tilde } from './sidebar/Sidebar'
+import { nameOf, parentOf, tilde } from './paths'
 import styles from './Empty.module.css'
 import { File, Folder } from 'lucide-react'
 
@@ -10,7 +10,7 @@ const SHORTCUTS: [string, string][] = [
   ['Go to File', '⌘P'],
   ['Commands', '⇧⌘P'],
   ['Open Recent', '⌃R'],
-  ['Find in Folder', '⌘⇧F'],
+  ['Find in Folder', '⇧⌘F'],
   ['Switch Open Items', '⌘1–9'],
   ['Toggle Sidebar', '⌃⌘S'],
   ['Settings', '⌘,'],
@@ -91,7 +91,7 @@ export function Empty({ recents, home }: { recents: Omit<Item, 'branch'>[]; home
             {shown.map((recent) => (
               <button key={recent.path} className={styles.recent} title={recent.path} onClick={() => call('openFile', recent.path)}>
                 <span className={styles.name}>{nameOf(recent.path)}</span>
-                <span className={styles.path}>{tilde(recent.path.slice(0, recent.path.lastIndexOf('/')), home)}</span>
+                <span className={styles.path}>{tilde(parentOf(recent.path), home)}</span>
               </button>
             ))}
           </section>

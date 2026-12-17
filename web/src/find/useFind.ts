@@ -1,26 +1,20 @@
-import { useEffect, useRef, useState } from 'react'
-import { call, on } from '../bridge'
+import { useEffect, useState } from 'react'
+import { call, useBridgeEvent } from '../bridge'
 import { initialQuery, rememberQuery, type FindQuery, type FindResult } from './FindBar'
 
 /** ⌘F's state for one view: whether the bar is open, its query, and ⌘F, ⌘G, ⇧⌘G from the
     menu. `navigate` is the view's own way of stepping through its matches; `request` opens the
-    bar at a match, as a line picked in ⌘⇧F's results does. */
+    bar at a match, as a line picked in ⇧⌘F's results does. */
 export function useFind(navigate: (direction: 'next' | 'previous') => void, request: { query: FindQuery; index: number } | null) {
   const [query, setQuery] = useState<FindQuery | null>(null)
   const [focus, setFocus] = useState(0)
-  const step = useRef(navigate)
-  step.current = navigate
 
-  useEffect(
-    () =>
-      on('find', (action) => {
-        if (action === 'open') {
-          setQuery((q) => q ?? initialQuery())
-          setFocus((n) => n + 1)
-        } else step.current(action)
-      }),
-    [],
-  )
+  useBridgeEvent('find', (action) => {
+    if (action === 'open') {
+      setQuery((q) => q ?? initialQuery())
+      setFocus((n) => n + 1)
+    } else navigate(action)
+  })
 
   useEffect(() => {
     if (request) setQuery({ ...request.query, at: request.index })

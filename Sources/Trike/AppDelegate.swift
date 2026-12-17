@@ -108,15 +108,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     /// The Settings window at `page`, such as spaces from the sidebar's spaces menu.
     func showSettings(page: String?) {
-        let settings = settingsWindow ?? SettingsWindow()
-        settings.onThemeChange = { [weak self] in self?.mainWindow?.refreshTheme() }
-        settings.onEditorChange = { [weak self] in
-            self?.mainWindow?.refreshState()
-            Self.updateSpacesMenu()
+        if settingsWindow == nil {
+            let settings = SettingsWindow()
+            settings.onThemeChange = { [weak self] in self?.mainWindow?.refreshTheme() }
+            settings.onStateChange = { [weak self] in
+                self?.mainWindow?.refreshState()
+                Self.updateSpacesMenu()
+            }
+            settingsWindow = settings
         }
-        settings.onDoopChange = { [weak self] in self?.mainWindow?.refreshState() }
-        settingsWindow = settings
-        settings.show(page: page)
+        settingsWindow?.show(page: page)
     }
 
     /// ⌃1–9, as Aside's: the sidebar's spaces in order, Default first.
@@ -172,9 +173,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         settingsWindow?.refresh()
     }
 
-    @objc func zoomIn(_ sender: Any?) { mainWindow?.zoom(1) }
-    @objc func zoomOut(_ sender: Any?) { mainWindow?.zoom(-1) }
-    @objc func actualSize(_ sender: Any?) { mainWindow?.zoom(0) }
+    // The page decides what ⌘+, ⌘- and ⌘0 make larger: the text it was last used in, or all of it.
+    @objc func zoomIn(_ sender: Any?) { mainWindow?.send("zoomKey", 1) }
+    @objc func zoomOut(_ sender: Any?) { mainWindow?.send("zoomKey", -1) }
+    @objc func actualSize(_ sender: Any?) { mainWindow?.send("zoomKey", 0) }
 
     @objc func quickOpen(_ sender: Any?) {
         mainWindow?.send("quickOpen", nil)
@@ -229,7 +231,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func find(_ sender: Any?) { mainWindow?.send("find", "open") }
     @objc func findNext(_ sender: Any?) { mainWindow?.send("find", "next") }
     @objc func findPrevious(_ sender: Any?) { mainWindow?.send("find", "previous") }
-    /// ⌘⇧F: the sidebar searches the folder shown.
+    /// ⇧⌘F: the sidebar searches the folder shown.
     @objc func findInFolder(_ sender: Any?) { mainWindow?.send("findInFolder", nil) }
 
     /// The page closes the tab shown, or asks for the window to close when none is left.

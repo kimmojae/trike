@@ -26,10 +26,10 @@ struct RexTheme: Equatable {
 enum RexThemes {
     static let rexBundleID = "com.superlogical.rex"
 
-    static func current(dark: Bool) -> RexTheme? {
-        let all = load()
+    /// The theme for `dark` among `themes`, read from Rex unless given.
+    static func current(dark: Bool, among themes: [RexTheme] = all()) -> RexTheme? {
         let id = chosen(dark: dark) ?? rexChoice(dark: dark)
-        return all.first { $0.id == id } ?? all.first { $0.appearance == (dark ? "dark" : "light") }
+        return themes.first { $0.id == id } ?? themes.first { $0.appearance == (dark ? "dark" : "light") }
     }
 
     static func all() -> [RexTheme] { load() }
@@ -45,15 +45,18 @@ enum RexThemes {
 
     /// The theme Rex uses for an appearance.
     static func rexChoice(dark: Bool) -> String? {
-        let key = dark ? "Workspace.darkThemeID" : "Workspace.lightThemeID"
-        CFPreferencesAppSynchronize(rexBundleID as CFString)
-        return CFPreferencesCopyAppValue(key as CFString, rexBundleID as CFString) as? String
+        rexSetting(dark ? "Workspace.darkThemeID" : "Workspace.lightThemeID")
     }
 
     /// The font Rex's terminal uses, so code here reads the same.
     static func terminalFont() -> String? {
+        rexSetting("Workspace.terminalFontName")
+    }
+
+    /// One of Rex's settings, read afresh.
+    private static func rexSetting(_ key: String) -> String? {
         CFPreferencesAppSynchronize(rexBundleID as CFString)
-        return CFPreferencesCopyAppValue("Workspace.terminalFontName" as CFString, rexBundleID as CFString) as? String
+        return CFPreferencesCopyAppValue(key as CFString, rexBundleID as CFString) as? String
     }
 
     private static func load() -> [RexTheme] {

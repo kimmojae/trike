@@ -11,9 +11,22 @@ const toRect = (el: Element): Rect => {
   return { x: r.x, y: r.y, width: r.width, height: r.height }
 }
 
+const overlaps = (a: Rect, b: Rect) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+
+// What was sent last: the page changes all the time (a row hovered, a file read) while the
+// regions stay put, and then nothing is sent.
+let sent = ''
+
 function report() {
   const drag = [...document.querySelectorAll('[data-drag]')].map(toRect)
-  const holes = [...document.querySelectorAll('button, a, input, [data-no-drag]')].map(toRect)
+  // Only holes over a region matter; the tree's and the card's buttons are elsewhere.
+  const holes = [...document.querySelectorAll('button, a, input, [data-no-drag]')]
+    .map(toRect)
+    .filter((hole) => drag.some((region) => overlaps(region, hole)))
+  const json = JSON.stringify({ drag, holes })
+  if (json === sent) return
+  sent = json
   call('dragRegions', { drag, holes })
 }
 

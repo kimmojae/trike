@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { call } from '../bridge'
+import { call, errorText } from '../bridge'
+import { parentOf } from '../paths'
 import type { Token } from '../code/highlight'
 import { cached, colorize } from '../code/colorize'
 import { renderMarkdown } from './render'
@@ -44,7 +45,7 @@ export function MarkdownView({ path, text, onOpenFile, toc: withToc = true, onTa
           if (!live) return
           const note = document.createElement('p')
           note.className = styles.diagramError
-          note.textContent = `Can’t draw this diagram: ${error instanceof Error ? error.message : String(error)}`
+          note.textContent = `Can’t draw this diagram: ${errorText(error)}`
           pre.after(note)
         },
       )
@@ -55,7 +56,7 @@ export function MarkdownView({ path, text, onOpenFile, toc: withToc = true, onTa
         (error) => {
           if (!live) return
           node.classList.add(styles.mathError)
-          node.title = error instanceof Error ? error.message : String(error)
+          node.title = errorText(error)
         },
       )
     })
@@ -107,7 +108,7 @@ export function MarkdownView({ path, text, onOpenFile, toc: withToc = true, onTa
     event.preventDefault()
     if (href.startsWith('#')) return scrollTo(decodeURIComponent(href.slice(1)))
     if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return void call('openURL', href)
-    const dir = path.slice(0, path.lastIndexOf('/')).split('/').map(encodeURIComponent).join('/')
+    const dir = parentOf(path).split('/').map(encodeURIComponent).join('/')
     onOpenFile(decodeURIComponent(new URL(href, `file://${dir}/`).pathname))
   }
 

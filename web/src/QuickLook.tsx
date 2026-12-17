@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
-import { call, on } from './bridge'
+import { useRef } from 'react'
+import { call, touches, useBridgeEvent } from './bridge'
 import { useOverlay } from './useOverlay'
 import styles from './HtmlPreview.module.css'
 
@@ -23,7 +23,7 @@ export function QuickLook({ path, covered }: {
     [path, covered],
   )
 
-  useEffect(() => on('fsChanged', ({ paths }) => paths.includes(path) && call('quickLookReload')), [path])
+  useBridgeEvent('fsChanged', (change) => touches(change, path) && call('quickLookReload'))
 
   return <div className={styles.page} ref={box} />
 }

@@ -14,7 +14,7 @@ export type FindQuery = {
   caseSensitive: boolean
   wholeWord: boolean
   regex: boolean
-  /** The match to start at rather than the first in view: a line picked in ⌘⇧F's results. */
+  /** The match to start at rather than the first in view: a line picked in ⇧⌘F's results. */
   at?: number
 }
 
@@ -58,18 +58,6 @@ export function FindBar({ query, result, focus, onQuery, onNavigate, onClose, in
     else if (inputRef) inputRef.current = node
   }
 
-  const toggle = (name: 'caseSensitive' | 'wholeWord' | 'regex', title: string, Icon: typeof CaseIcon) => (
-    <button
-      className={query[name] ? styles.on : undefined}
-      title={title}
-      aria-pressed={query[name]}
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={() => onQuery({ [name]: !query[name] })}
-    >
-      <Icon />
-    </button>
-  )
-
   // A view that can't count says only whether there was a match.
   const counts = result.found === undefined
   const none = result.invalid || (counts ? result.count === 0 : result.found === false)
@@ -103,9 +91,7 @@ export function FindBar({ query, result, focus, onQuery, onNavigate, onClose, in
         }}
       />
       <div className={styles.options}>
-        {toggle('caseSensitive', 'Match Case', CaseIcon)}
-        {!textOnly && toggle('wholeWord', 'Match Whole Word', WordIcon)}
-        {!textOnly && toggle('regex', 'Use Regular Expression', RegexIcon)}
+        <FindOptions query={query} onQuery={onQuery} on={styles.on} textOnly={textOnly} />
       </div>
       <span className={styles.count}>{status}</span>
       <div className={styles.buttons}>
@@ -123,8 +109,40 @@ export function FindBar({ query, result, focus, onQuery, onNavigate, onClose, in
   )
 }
 
+/** The query's options as toggles, as VS Code has them beside the field: case, whole words and
+    patterns. A click leaves the caret in the field. `on` is the class of one turned on. */
+export function FindOptions({ query, onQuery, on, textOnly }: {
+  query: FindQuery
+  onQuery: (patch: Partial<FindQuery>) => void
+  on: string
+  /** Case alone. */
+  textOnly?: boolean
+}) {
+  const toggle = (name: 'caseSensitive' | 'wholeWord' | 'regex', title: string, Icon: typeof CaseIcon) => (
+    <button
+      className={query[name] ? on : undefined}
+      title={title}
+      aria-pressed={query[name]}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => onQuery({ [name]: !query[name] })}
+    >
+      <Icon />
+    </button>
+  )
+  return (
+    <>
+      {toggle('caseSensitive', 'Match Case', CaseIcon)}
+      {!textOnly && toggle('wholeWord', 'Match Whole Word', WordIcon)}
+      {!textOnly && toggle('regex', 'Use Regular Expression', RegexIcon)}
+    </>
+  )
+}
+
+/** A query with nothing typed and no option on. */
+export const blankQuery: FindQuery = { text: '', caseSensitive: false, wholeWord: false, regex: false }
+
 /** The query ⌘F opens with: the selected text when there is a line of it, else the last one. */
-let lastQuery: FindQuery = { text: '', caseSensitive: false, wholeWord: false, regex: false }
+let lastQuery = blankQuery
 
 export function initialQuery(): FindQuery {
   const selected = window.getSelection()?.toString() ?? ''

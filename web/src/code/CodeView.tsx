@@ -62,7 +62,7 @@ type BlockProps = { start: number; lines: string[]; tokens: Token[][] | null }
 
 const Block = memo(function Block({ start, lines, tokens }: BlockProps) {
   return (
-    <div className={styles.block} style={{ containIntrinsicBlockSize: `${lines.length * 20}px` }}>
+    <div className={styles.block} style={{ containIntrinsicBlockSize: `calc(${lines.length} * 20px * var(--text-scale, 1))` }}>
       {lines.map((line, i) => (
         <div className={styles.line} key={i}>
           <span className={styles.number} data-find-skip>{start + i + 1}</span>

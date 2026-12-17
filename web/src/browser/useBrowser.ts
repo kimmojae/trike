@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { call, on, type BrowserState, type DevPort } from '../bridge'
+import { useEffect, useRef, useState } from 'react'
+import { call, useBridgeEvent, type BrowserState, type DevPort } from '../bridge'
 
 /** One web view of the shell's, named `key` (a folder's browser, or its Design mode): where it
     is, and, given `root`, the dev servers running in that folder. */
@@ -8,7 +8,14 @@ export function useBrowser(key: string | null, active: boolean, root: string | n
   // null until the shell has answered.
   const [ports, setPorts] = useState<DevPort[] | null>(null)
 
-  useEffect(() => on('browser', (state) => setStates((all) => ({ ...all, [state.key]: state }))), [])
+  // Only views of its own kind are kept (`design:` ones for Design mode, also while no folder is
+  // shown), not the browser's tabs, whose states useTabs keeps and lets go; never having had a
+  // key, as when asked for the dev servers alone, none.
+  const kind = useRef<string | null>(null)
+  if (key) kind.current = key.split(':')[0]
+  useBridgeEvent('browser', (state) => {
+    if (kind.current !== null && state.key.split(':')[0] === kind.current) setStates((all) => ({ ...all, [state.key]: state }))
+  })
 
   // The ports are read when the browser opens and whenever the window comes back.
   useEffect(() => {

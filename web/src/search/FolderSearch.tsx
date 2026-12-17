@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { CaseSensitive as CaseIcon, ChevronRight, Regex as RegexIcon, WholeWord as WordIcon, X as CloseIcon } from 'lucide-react'
+import { ChevronRight, X as CloseIcon } from 'lucide-react'
 import { call } from '../bridge'
-import type { FindQuery } from '../find/FindBar'
+import { blankQuery, FindOptions, type FindQuery } from '../find/FindBar'
 import { iconFor } from '../sidebar/icons'
-import { nameOf } from '../sidebar/Sidebar'
+import { nameOf, parentOf } from '../paths'
 import styles from './FolderSearch.module.css'
 
 type Line = { line: number; text: string; ranges: [number, number][]; index: number }
@@ -13,14 +13,14 @@ type Result = { files: { path: string; lines: Line[] }[]; truncated: boolean; in
 const DELAY_MS = 200
 
 // The query stays while the sidebar shows the tree again.
-let lastQuery: FindQuery = { text: '', caseSensitive: false, wholeWord: false, regex: false }
+let lastQuery = blankQuery
 
-/** ⌘⇧F in the sidebar, in place of the tree: every matching line of the folder's files,
+/** ⇧⌘F in the sidebar, in place of the tree: every matching line of the folder's files,
     by file. Picking a line opens the file at that match; ↑↓ in the field move through the
     lines and ↵ opens one. */
 export function FolderSearch({ root, focus, onOpen, onClose }: {
   root: string
-  /** Changes when ⌘⇧F is pressed again, to bring the caret back to the field. */
+  /** Changes when ⇧⌘F is pressed again, to bring the caret back to the field. */
   focus: number
   onOpen: (path: string, query: FindQuery, index: number) => void
   onClose: () => void
@@ -75,18 +75,6 @@ export function FolderSearch({ root, focus, onOpen, onClose }: {
     list.current?.querySelector(`[data-id="${CSS.escape(next.id)}"]`)?.scrollIntoView({ block: 'nearest' })
   }
 
-  const toggle = (name: 'caseSensitive' | 'wholeWord' | 'regex', title: string, Icon: typeof CaseIcon) => (
-    <button
-      className={query[name] ? styles.on : undefined}
-      title={title}
-      aria-pressed={query[name]}
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={() => update({ [name]: !query[name] })}
-    >
-      <Icon />
-    </button>
-  )
-
   const matches = result?.files.reduce((n, f) => n + f.lines.reduce((m, l) => m + l.ranges.length, 0), 0) ?? 0
   const summary = !query.text || !result
     ? ''
@@ -116,9 +104,7 @@ export function FolderSearch({ root, focus, onOpen, onClose }: {
             e.preventDefault()
           }}
         />
-        {toggle('caseSensitive', 'Match Case', CaseIcon)}
-        {toggle('wholeWord', 'Match Whole Word', WordIcon)}
-        {toggle('regex', 'Use Regular Expression', RegexIcon)}
+        <FindOptions query={query} onQuery={update} on={styles.on} />
       </div>
       <div className={styles.summary}>
         <span>{summary}</span>
@@ -129,7 +115,6 @@ export function FolderSearch({ root, focus, onOpen, onClose }: {
       <div className={styles.results} ref={list}>
         {result?.files.map(({ path, lines }) => {
           const relative = path.slice(root.length + 1)
-          const dir = relative.includes('/') ? relative.slice(0, relative.lastIndexOf('/')) : ''
           const open = !folded.has(path)
           return (
             <div key={path}>
@@ -151,7 +136,7 @@ export function FolderSearch({ root, focus, onOpen, onClose }: {
                 <ChevronRight className={open ? `${styles.chevron} ${styles.open}` : styles.chevron} />
                 <img className={styles.icon} src={iconFor(nameOf(path), false)} alt="" />
                 <span className={styles.name}>{nameOf(path)}</span>
-                <span className={styles.dir}>{dir}</span>
+                <span className={styles.dir}>{parentOf(relative)}</span>
                 <span className={styles.count}>{lines.reduce((n, l) => n + l.ranges.length, 0)}</span>
               </button>
               {open &&

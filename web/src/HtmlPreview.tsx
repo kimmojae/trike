@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { call, on } from './bridge'
+import { useRef, useState } from 'react'
+import { call, touches, useBridgeEvent } from './bridge'
 import { useOverlay } from './useOverlay'
 import styles from './HtmlPreview.module.css'
 
@@ -29,7 +29,7 @@ export function HtmlPreview({ path, readAccess, covered }: {
   const key = `file:${path}`
   // The theme changed (light or dark too): the scroll bars take its colours.
   const [theme, setTheme] = useState(0)
-  useEffect(() => on('theme', () => setTheme((n) => n + 1)), [])
+  useBridgeEvent('theme', () => setTheme((n) => n + 1))
 
   useOverlay(
     box,
@@ -38,7 +38,7 @@ export function HtmlPreview({ path, readAccess, covered }: {
     [key, path, readAccess, covered, theme],
   )
 
-  useEffect(() => on('fsChanged', ({ paths }) => paths.includes(path) && call('browserGo', { key, action: 'reload' })), [key, path])
+  useBridgeEvent('fsChanged', (change) => touches(change, path) && call('browserGo', { key, action: 'reload' }))
 
   return <div className={styles.page} ref={box} />
 }

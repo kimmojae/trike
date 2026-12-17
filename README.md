@@ -26,7 +26,7 @@
 - **Everything else**: images, audio with its own player, and PDF, Office files and video through Quick Look
 - **Changes**: every changed file's diff against HEAD, side by side or inline
 - **Browser**: the dev servers running in the folder, found with `lsof`
-- **Find**: ⌘P for files, ⇧⌘P for commands, ⌘F in a file, ⌘⇧F across the folder
+- **Find**: ⌘P for files, ⇧⌘P for commands, ⌘F in a file, ⇧⌘F across the folder
 - **Live**: everything updates as files change on disk
 - **Rex's look**: [Rex](https://www.superlogical.com/rex)'s 42 themes and its terminal font, light and dark
 
@@ -84,12 +84,12 @@ rex.bind("cmd+shift+e", "open_in_trike")
 | ⌘P | Go to file |
 | ⇧⌘P | Commands: every menu command, with its shortcut |
 | ⌘F / ⌘G | Find in file, next match |
-| ⌘⇧F | Find in folder |
+| ⇧⌘F | Find in folder |
 | ⌘E | Read or edit a Markdown file |
 | ⇧⌘↩ | Focus: the file alone, full screen |
 | ⌥Z | Word wrap: long lines of code and diffs go on below |
 | ⌥⌘L | Switch light and dark |
-| ⌘= / ⌘- / ⌘0 | Zoom in, out, actual size |
+| ⌘= / ⌘- / ⌘0 | Text larger, smaller; in the sidebar, the whole window. ⌘0 puts both back |
 | ⌘1–9 | Switch between open items |
 | ⌃1–9 | Switch spaces (Settings › Spaces) |
 | ⌘← | Fold the tree |

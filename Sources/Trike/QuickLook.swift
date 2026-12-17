@@ -16,8 +16,8 @@ final class QuickLook {
     /// Shows `path` in `rect` (page coordinates).
     func show(path: String, rect: CGRect) {
         guard let host else { return }
-        let view = self.view ?? make(in: host)
-        view.frame = host.frame(fromPage: rect)
+        let view = self.view ?? make()
+        host.overlay(view, at: rect)
         if (view.previewItem as? NSURL)?.path != path { view.previewItem = URL(filePath: path) as NSURL }
         view.isHidden = false
     }
@@ -32,11 +32,10 @@ final class QuickLook {
         view?.previewItem = nil
     }
 
-    private func make(in host: NSView) -> QLPreviewView {
+    private func make() -> QLPreviewView {
         let view = QLPreviewView(frame: .zero, style: .normal)!
         view.autostarts = true
         view.shouldCloseWithWindow = false
-        host.addSubview(view)
         self.view = view
         return view
     }

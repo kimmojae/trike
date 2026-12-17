@@ -18,6 +18,21 @@ export function compile(query: FindQuery): RegExp | null | 'invalid' {
   }
 }
 
+/** Where `pattern` (from `compile`) matches in `text`, as [start, end], up to MAX_MATCHES. An
+    empty match is passed over, so a pattern such as `a*` doesn't stop the search. */
+export function matchAll(pattern: RegExp, text: string): [number, number][] {
+  const found: [number, number][] = []
+  pattern.lastIndex = 0
+  for (let m = pattern.exec(text); m && found.length < MAX_MATCHES; m = pattern.exec(text)) {
+    if (!m[0]) {
+      pattern.lastIndex++
+      continue
+    }
+    found.push([m.index, m.index + m[0].length])
+  }
+  return found
+}
+
 /** Every match of `pattern` in the text under `root`, less what lies in `[data-find-skip]`. */
 function search(root: Element, pattern: RegExp): Range[] {
   const nodes: Text[] = []
@@ -48,22 +63,14 @@ function search(root: Element, pattern: RegExp): Range[] {
     return lo
   }
 
-  const ranges: Range[] = []
-  pattern.lastIndex = 0
-  for (let m = pattern.exec(text); m && ranges.length < MAX_MATCHES; m = pattern.exec(text)) {
-    if (!m[0]) {
-      pattern.lastIndex++
-      continue
-    }
-    const end = m.index + m[0].length
-    const a = at(m.index)
+  return matchAll(pattern, text).map(([start, end]) => {
+    const a = at(start)
     const b = at(end - 1)
     const range = document.createRange()
-    range.setStart(nodes[a], m.index - starts[a])
+    range.setStart(nodes[a], start - starts[a])
     range.setEnd(nodes[b], end - starts[b])
-    ranges.push(range)
-  }
-  return ranges
+    return range
+  })
 }
 
 /** Scrolls `range` into the middle of the view when it is out of sight. */

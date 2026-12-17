@@ -1,0 +1,62 @@
+/* The spaces at the sidebar's foot, as Arc's: the shown one's symbol and menu at the left, the
+   dots in the middle (the one shown brighter), each a button with the titlebar's hover. */
+.spaces {
+  flex: none;
+  height: 44px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 0 10px;
+}
+
+.spaceIcon {
+  justify-self: start;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px 0 5px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: rgb(var(--super-text-tertiary));
+}
+
+.spaceIcon:hover {
+  background: var(--super-hover);
+  color: rgb(var(--super-text-secondary));
+}
+
+.dots {
+  display: flex;
+  gap: 2px;
+}
+
+.dots button {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+}
+
+.dots button::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(var(--super-text-tertiary));
+  opacity: 0.6;
+}
+
+.dots button:hover {
+  background: var(--super-hover);
+}
+
+.dots button.on::after {
+  background: rgb(var(--super-text));
+  opacity: 1;
+}

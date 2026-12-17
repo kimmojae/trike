@@ -56,16 +56,8 @@ enum DevServers {
             .sorted { $0.port < $1.port }
     }
 
+    /// What `path` printed, whatever its exit status: lsof fails when it finds nothing.
     private static func run(_ path: String, _ args: [String]) -> String {
-        let process = Process()
-        process.executableURL = URL(filePath: path)
-        process.arguments = args
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-        guard (try? process.run()) != nil else { return "" }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        return String(data: data, encoding: .utf8) ?? ""
+        Tool.run(path, args).flatMap { String(data: $0.data, encoding: .utf8) } ?? ""
     }
 }

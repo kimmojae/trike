@@ -1,6 +1,6 @@
 import Foundation
 
-/// ⌘⇧F: the lines of a folder's files that match a query, over the files ⌘P lists (so
+/// ⇧⌘F: the lines of a folder's files that match a query, over the files ⌘P lists (so
 /// ignored files stay out in a repo). Offsets are UTF-16, as JavaScript counts.
 enum Search {
     struct Query: Sendable {

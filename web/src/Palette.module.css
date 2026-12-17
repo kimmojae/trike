@@ -1,4 +1,4 @@
-/* The ⌘P palette, near the top of the card (screen 5 in the Doop design). */
+/* The palettes (⌘P, ⇧⌘P, ⌃R), near the top of the card (screen 5 in the Doop design). */
 .backdrop {
   position: absolute;
   inset: 0;

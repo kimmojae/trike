@@ -21,38 +21,16 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
 
     init(state: AppState) {
         self.state = state
-
-        let config = WKWebViewConfiguration()
-        config.setURLSchemeHandler(WebSchemeHandler(), forURLScheme: WebSchemeHandler.scheme)
-        webView = TrikeWebView(frame: .zero, configuration: config)
-        webView.isInspectable = true
-        // Let the window colour show until the page paints, instead of a white flash.
-        webView.setValue(false, forKey: "drawsBackground")
+        (window, webView) = TrikeWebView.window("Trike", size: NSSize(width: 1100, height: 720),
+                                                minSize: NSSize(width: 640, height: 400))
         browsers = Browsers(host: webView)
         let savedZoom = UserDefaults.standard.double(forKey: "zoom")
         if savedZoom > 0 { webView.pageZoom = savedZoom }
         quickLook = QuickLook(host: webView)
 
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
-                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
-                          backing: .buffered, defer: false)
-        window.titlebarAppearsTransparent = true
-        window.titleVisibility = .hidden
-        // An empty toolbar makes the title bar as tall as Rex's, with the traffic lights in
-        // the same place. Clicks there still go to the page.
-        window.toolbar = NSToolbar(identifier: "Trike")
-        window.toolbarStyle = .unified
-        window.titlebarSeparatorStyle = .none
-        window.title = "Trike"
-        window.minSize = NSSize(width: 640, height: 400)
-        window.isReleasedWhenClosed = false
-        window.contentView = webView
-        window.setFrameAutosaveName("Trike")
-        if !window.setFrameUsingName("Trike") { window.center() }
-
         super.init()
 
-        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "trike")
+        webView.configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "trike")
         webView.navigationDelegate = self
         window.delegate = self
         webView.onDropFiles = { [weak self] urls, point in
@@ -71,9 +49,12 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
             self?.watchItems()
         }
         watcher.onChange = { [weak self] item, paths in
-            self?.send("fsChanged", ["item": item, "paths": paths])
+            guard let self else { return }
+            let paths = item.contains("/.git/") ? paths : paths.filter(Self.matters)
+            guard !paths.isEmpty else { return }
             // A branch switched in the terminal shows at once.
-            if paths.contains(where: { $0.hasSuffix("/.git/HEAD") }) { self?.state.refreshBranches() }
+            if paths.contains(where: { $0.hasSuffix("/.git/HEAD") }) { state.refreshBranches() }
+            if away { keep(item, paths) } else { send("fsChanged", ["item": item, "paths": paths, "git": seenByGit(paths)]) }
         }
         watchItems()
         appearanceObservation = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
@@ -91,6 +72,64 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         })
     }
 
+    /// Inside .git only what moves HEAD or the index is worth telling the page about (a commit,
+    /// a checkout, staging); git writes its objects and logs there all the time, and the tree
+    /// doesn't show the folder.
+    private static func matters(_ path: String) -> Bool {
+        guard let at = path.range(of: "/.git/") else { return true }
+        let rest = path[at.upperBound...]
+        return rest == "HEAD" || rest == "index" || rest == "packed-refs" || rest.hasPrefix("refs/")
+    }
+
+    /// The folders git ignores in each repo shown, as its last `gitStatus` found them.
+    private var ignored: [String] = []
+
+    /// Whether git could see a change to any of `paths`: not when all are in folders it ignores
+    /// (node_modules, a build), which change all the time without changing what git shows.
+    private func seenByGit(_ paths: [String]) -> Bool {
+        paths.contains { path in !ignored.contains { path == $0 || path.hasPrefix($0 + "/") } }
+    }
+
+    // MARK: Away
+
+    /// The window is closed (it is kept, to show again) or in the Dock: nothing shows the files,
+    /// so their changes aren't sent while it is. What changed is kept by item and sent once it
+    /// shows again, or, past a few thousand paths, only that the item changed throughout.
+    private var away = false
+    private var missed: [String: Set<String>] = [:]
+    private var missedAll: Set<String> = []
+    private static let maxMissed = 2000
+
+    private func keep(_ item: String, _ paths: [String]) {
+        guard !missedAll.contains(item) else { return }
+        var set = missed[item] ?? []
+        set.formUnion(paths)
+        if set.count > Self.maxMissed {
+            missed[item] = nil
+            missedAll.insert(item)
+        } else {
+            missed[item] = set
+        }
+    }
+
+    func windowWillClose(_ notification: Notification) { away = true }
+    func windowDidMiniaturize(_ notification: Notification) { away = true }
+
+    /// Shown again (opened, or out of the Dock): the page catches up on what it missed.
+    func windowDidChangeOcclusionState(_ notification: Notification) {
+        guard away, window.isVisible, !window.isMiniaturized, window.occlusionState.contains(.visible) else { return }
+        away = false
+        let open = Set(state.items.map(\.url.path))
+        for (item, paths) in missed where open.contains(item) {
+            send("fsChanged", ["item": item, "paths": Array(paths)])
+        }
+        for item in missedAll where open.contains(item) {
+            send("fsChanged", ["item": item, "paths": [String](), "all": true])
+        }
+        missed = [:]
+        missedAll = []
+    }
+
     /// `TRIKE_DEV_URL` (the Vite dev server) while developing, the built page otherwise.
     static let pageURL = ProcessInfo.processInfo.environment["TRIKE_DEV_URL"].flatMap(URL.init(string:))
         ?? WebSchemeHandler.indexURL
@@ -102,8 +141,7 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
 
     /// Reads Rex's theme for the current appearance again and passes it on when it changed.
     func refreshTheme() {
-        let dark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        let next = RexThemes.current(dark: dark)
+        let next = RexThemes.current(dark: Appearance.isDark)
         window.backgroundColor = next?.sidebar ?? .windowBackgroundColor
         guard next != theme else { return }
         theme = next
@@ -161,9 +199,7 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
 
     func send(_ type: String, _ payload: Any?) {
         guard pageReady else { return }
-        webView.callAsyncJavaScript("window.trike.emit(type, payload)",
-                                    arguments: ["type": type, "payload": payload ?? NSNull()],
-                                    in: nil, in: .page)
+        webView.emit(type, payload)
     }
 
     static func isExternal(_ url: URL) -> Bool {
@@ -185,10 +221,10 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
 
     func userContentController(_ controller: WKUserContentController,
                                didReceive message: WKScriptMessage) async -> (Any?, String?) {
-        guard let body = message.body as? [String: Any], let name = body["name"] as? String else {
-            return (nil, "bad message")
-        }
-        let args = body["args"]
+        await webView.answer(message, handle)
+    }
+
+    private func handle(_ name: String, _ args: Any?) async throws -> Any? {
         switch name {
         case "hello":
             pageReady = true
@@ -197,62 +233,52 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
             state["fullScreen"] = window.styleMask.contains(.fullScreen)
             state["openWeb"] = pendingWeb
             pendingWeb = []
-            return (state, nil)
-        case "ping":
-            return ("pong", nil)
+            return state
         case "readFile":
-            guard let path = args as? String else { return (nil, "readFile needs a path") }
-            let content = await Task.detached { FileReader.read(path) }.value
-            return (content.json, nil)
+            let path: String = try arg(args, "readFile needs a path")
+            return await Task.detached { FileReader.read(path) }.value.json
         case "select":
             if let path = args as? String { state.select(path) }
-            return (nil, nil)
         case "listFolder":
-            guard let path = args as? String else { return (nil, "listFolder needs a path") }
-            return (await Task.detached { FolderReader.list(path) }.value.map(\.json), nil)
+            let path: String = try arg(args, "listFolder needs a path")
+            return await Task.detached { FolderReader.list(path) }.value.map(\.json)
         case "gitStatus":
-            guard let path = args as? String else { return (nil, "gitStatus needs a path") }
-            return (await Task.detached { Git.status(at: URL(filePath: path)) }.value, nil)
+            let path: String = try arg(args, "gitStatus needs a path")
+            let status = await Task.detached { Git.status(at: URL(filePath: path)) }.value
+            ignored = status.compactMap { $0.value == "ignored" ? $0.key : nil }
+            return status
         case "listFiles":
-            guard let path = args as? String else { return (nil, "listFiles needs a path") }
-            return (await Task.detached { FileIndex.files(in: path) }.value, nil)
+            let path: String = try arg(args, "listFiles needs a path")
+            return await Task.detached { FileIndex.files(in: path) }.value
         case "devPorts":
-            guard let path = args as? String else { return (nil, "devPorts needs a path") }
-            return (await Task.detached { DevServers.ports(in: path) }.value.map(\.json), nil)
+            let path: String = try arg(args, "devPorts needs a path")
+            return await Task.detached { DevServers.ports(in: path) }.value.map(\.json)
         case "browserShow":
             guard let a = args as? [String: Any], let key = a["key"] as? String,
-                  let rect = CGRect(page: a["rect"]) else { return (nil, "browserShow needs a key and a rect") }
+                  let rect = CGRect(page: a["rect"]) else { throw Problem("browserShow needs a key and a rect") }
             // A web address, or a file on disk with the folder it may read from.
             let url = (a["file"] as? String).map { URL(filePath: $0) } ?? (a["url"] as? String).flatMap(URL.init(string:))
             let readAccess = (a["readAccess"] as? String).map { URL(filePath: $0, directoryHint: .isDirectory) }
             browsers.show(key: key, rect: rect, url: url, readAccess: readAccess, style: a["style"] as? String)
-            return (nil, nil)
         case "quickLookShow":
             guard let a = args as? [String: Any], let path = a["path"] as? String,
-                  let rect = CGRect(page: a["rect"]) else { return (nil, "quickLookShow needs a path and a rect") }
+                  let rect = CGRect(page: a["rect"]) else { throw Problem("quickLookShow needs a path and a rect") }
             quickLook.show(path: path, rect: rect)
-            return (nil, nil)
         case "quickLookReload":
             quickLook.reload()
-            return (nil, nil)
         case "quickLookHide":
             quickLook.hide()
-            return (nil, nil)
         case "browserHide":
             browsers.hide()
-            return (nil, nil)
         case "browserClose":
-            guard let key = args as? String else { return (nil, "browserClose needs a key") }
-            browsers.close(key: key)
-            return (nil, nil)
+            browsers.close(key: try arg(args, "browserClose needs a key"))
         case "browserGo":
             guard let a = args as? [String: Any], let key = a["key"] as? String, let action = a["action"] as? String
-            else { return (nil, "browserGo needs a key and an action") }
+            else { throw Problem("browserGo needs a key and an action") }
             browsers.go(key: key, action: action, url: a["url"] as? String)
-            return (nil, nil)
         case "searchFolder":
             guard let a = args as? [String: Any], let folder = a["folder"] as? String, let text = a["text"] as? String
-            else { return (nil, "searchFolder needs a folder and the text") }
+            else { throw Problem("searchFolder needs a folder and the text") }
             let query = Search.Query(text: text, caseSensitive: a["caseSensitive"] as? Bool ?? false,
                                      wholeWord: a["wholeWord"] as? Bool ?? false, regex: a["regex"] as? Bool ?? false)
             // A newer query stops the one before it.
@@ -260,28 +286,32 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
             let task = Task.detached { Search.run(in: folder, query) }
             search = task
             let result = await task.value
-            return (task.isCancelled ? nil : result.json, nil)
+            return task.isCancelled ? nil : result.json
         case "browserRun":
             guard let a = args as? [String: Any], let key = a["key"] as? String, let script = a["script"] as? String
-            else { return (nil, "browserRun needs a key and a script") }
-            return (await browsers.run(key: key, script: script, args: a["args"] as? [String: Any] ?? [:]), nil)
+            else { throw Problem("browserRun needs a key and a script") }
+            return await browsers.run(key: key, script: script, args: a["args"] as? [String: Any] ?? [:])
         case "findInPage":
             guard let a = args as? [String: Any], let key = a["key"] as? String, let text = a["text"] as? String
-            else { return (nil, "findInPage needs a key and the text") }
-            let found = await browsers.find(key: key, text: text, caseSensitive: a["caseSensitive"] as? Bool ?? false,
-                                            backwards: a["backwards"] as? Bool ?? false)
-            return (found, nil)
+            else { throw Problem("findInPage needs a key and the text") }
+            return await browsers.find(key: key, text: text, caseSensitive: a["caseSensitive"] as? Bool ?? false,
+                                       backwards: a["backwards"] as? Bool ?? false)
         case "gitChanges":
-            guard let path = args as? String else { return (nil, "gitChanges needs a path") }
-            return (await Task.detached { Git.changes(at: URL(filePath: path)) }.value?.json, nil)
+            let path: String = try arg(args, "gitChanges needs a path")
+            return await Task.detached { Git.changes(at: URL(filePath: path)) }.value?.json
+        case "gitChangedCount":
+            let path: String = try arg(args, "gitChangedCount needs a path")
+            return await Task.detached { Git.changedCount(at: URL(filePath: path)) }.value
         case "gitHeadContents":
-            guard let path = args as? String else { return (nil, "gitHeadContents needs a path") }
-            return (await Task.detached { Git.headContents(of: path) }.value, nil)
+            let path: String = try arg(args, "gitHeadContents needs a path")
+            return await Task.detached { Git.headContents(of: path) }.value
         case "appearance":
             // "toggle" from focus mode's button.
-            guard args as? String == "toggle" else { return (nil, "appearance takes toggle") }
+            guard args as? String == "toggle" else { throw Problem("appearance takes toggle") }
             Appearance.toggle()
-            return (nil, nil)
+        case "zoom":
+            // The whole page, as ⌘+ and ⌘- were used outside the text.
+            zoom(try arg(args, "zoom needs a step"))
         case "focus":
             // Focus mode coming on or going off: light or dark and zoom changed in it go back.
             if args as? Bool == true {
@@ -294,151 +324,124 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
                     setZoom(before)
                 }
             }
-            return (nil, nil)
         case "setFullScreen":
             // Focus mode going full screen, or back; true when the window changed.
-            guard let wanted = args as? Bool else { return (nil, "setFullScreen needs true or false") }
-            guard window.styleMask.contains(.fullScreen) != wanted else { return (false, nil) }
+            let wanted: Bool = try arg(args, "setFullScreen needs true or false")
+            guard window.styleMask.contains(.fullScreen) != wanted else { return false }
             window.toggleFullScreen(nil)
-            return (true, nil)
+            return true
         case "closeItem":
             // An open item closed from its × in the sidebar or its tab, or with ⌘W.
-            guard let path = args as? String else { return (nil, "closeItem needs a path") }
-            state.close(path)
-            return (nil, nil)
+            state.close(try arg(args, "closeItem needs a path"))
         case "moveItem":
             // An open item dragged to another place in the sidebar's list.
             guard let a = args as? [String: Any], let path = a["path"] as? String, let index = a["index"] as? Int
-            else { return (nil, "moveItem needs a path and an index") }
+            else { throw Problem("moveItem needs a path and an index") }
             state.move(path, to: index)
-            return (nil, nil)
         case "closeWindow":
             window.performClose(nil)
-            return (nil, nil)
         case "showSettings":
             // A page of it, such as "spaces", or none.
             (NSApp.delegate as? AppDelegate)?.showSettings(page: args as? String)
-            return (nil, nil)
         case "openPanel":
             let only = args as? String
             (NSApp.delegate as? AppDelegate)?.openPanel(files: only != "folder", folders: only != "file")
-            return (nil, nil)
         case "openInEditor":
-            guard let path = args as? String else { return (nil, "openInEditor needs a path") }
-            Editors.open(path)
-            return (nil, nil)
+            Editors.open(try arg(args, "openInEditor needs a path"))
         case "writeFile":
             // The Markdown editor saving: { saved: true }, or { changed: what the file holds now }.
             guard let a = args as? [String: Any], let path = a["path"] as? String, let text = a["text"] as? String
-            else { return (nil, "writeFile needs a path and a text") }
+            else { throw Problem("writeFile needs a path and a text") }
             switch FileWriter.write(path: path, text: text, expected: a["expected"] as? String) {
-            case .saved: return (["saved": true], nil)
-            case .changed(let current): return (["changed": current], nil)
-            case .failed(let problem): return (nil, problem)
+            case .saved: return ["saved": true]
+            case .changed(let current): return ["changed": current]
+            case .failed(let problem): throw Problem(problem)
             }
         case "branches":
-            guard let path = args as? String else { return (nil, "branches needs a path") }
-            return (await Task.detached { Git.branches(at: URL(filePath: path)) }.value?.json, nil)
+            let path: String = try arg(args, "branches needs a path")
+            return await Task.detached { Git.branches(at: URL(filePath: path)) }.value?.json
         case "github":
             // The header's GitHub button: the branch's page when it has been pushed, else the repo's.
-            guard let path = args as? String else { return (nil, "github needs a path") }
+            let path: String = try arg(args, "github needs a path")
             let page = await Task.detached { GitHub.page(at: URL(filePath: path))?.absoluteString }.value
-            return (page, nil)
+            return page
         case "switchBranch":
             // A branch picked in an item's branch menu: checked out in its folder.
             guard let a = args as? [String: Any], let path = a["path"] as? String, let branch = a["branch"] as? String
-            else { return (nil, "switchBranch needs a path and a branch") }
+            else { throw Problem("switchBranch needs a path and a branch") }
             if let problem = await Task.detached(operation: { Git.switchBranch(at: URL(filePath: path), to: branch) }).value {
-                return (nil, problem)
+                throw Problem(problem)
             }
             state.refreshBranches()
-            return (true, nil)
+            return true
         case "openWorktree":
             // Another worktree picked in the menu: its folder takes the item's place.
             guard let a = args as? [String: Any], let from = a["from"] as? String, let to = a["to"] as? String
-            else { return (nil, "openWorktree needs from and to") }
+            else { throw Problem("openWorktree needs from and to") }
             state.replace(from, with: URL(filePath: to))
-            return (nil, nil)
         case "createEntry":
             // A file or folder named in the tree.
             guard let a = args as? [String: Any], let folder = a["folder"] as? String, let name = a["name"] as? String
-            else { return (nil, "createEntry needs a folder and a name") }
-            return FileOps.json(FileOps.create(in: folder, name: name, directory: a["directory"] as? Bool ?? false))
+            else { throw Problem("createEntry needs a folder and a name") }
+            return try FileOps.create(in: folder, name: name, directory: a["directory"] as? Bool ?? false)
         case "renameEntry":
             guard let a = args as? [String: Any], let path = a["path"] as? String, let name = a["name"] as? String
-            else { return (nil, "renameEntry needs a path and a name") }
-            return FileOps.json(FileOps.rename(path, to: name))
+            else { throw Problem("renameEntry needs a path and a name") }
+            return try FileOps.rename(path, to: name)
         case "moveEntries", "copyEntries":
             // Rows dragged in the tree (moved), or files from Finder dropped on it (copied).
             guard let a = args as? [String: Any], let paths = a["paths"] as? [String], let folder = a["folder"] as? String
-            else { return (nil, "\(name) needs paths and a folder") }
-            switch FileOps.transfer(paths, into: folder, copy: name == "copyEntries") {
-            case .success(let moved): return (moved, nil)
-            case .failure(let problem): return (nil, problem.message)
-            }
+            else { throw Problem("\(name) needs paths and a folder") }
+            return try FileOps.transfer(paths, into: folder, copy: name == "copyEntries")
         case "removeRecent":
             // A recent item's × in ⌃R's list.
-            guard let path = args as? String else { return (nil, "removeRecent needs a path") }
-            Recents.remove(path)
+            Recents.remove(try arg(args, "removeRecent needs a path"))
             send("state", snapshot)
-            return (nil, nil)
         case "openPaths":
             // Files dropped on the window away from the tree: they open as items.
             for path in args as? [String] ?? [] { state.open(URL(filePath: path)) }
-            return (nil, nil)
         case "duplicateEntry":
-            guard let path = args as? String else { return (nil, "duplicateEntry needs a path") }
-            return FileOps.json(FileOps.duplicate(path))
+            return try FileOps.duplicate(try arg(args, "duplicateEntry needs a path"))
         case "trashEntry":
-            guard let path = args as? String else { return (nil, "trashEntry needs a path") }
-            return FileOps.json(FileOps.trash(path))
+            return try FileOps.trash(try arg(args, "trashEntry needs a path"))
         case "setTask":
             // A checkbox clicked in a Markdown preview.
             guard let a = args as? [String: Any], let path = a["path"] as? String, let line = a["line"] as? Int,
-                  let checked = a["checked"] as? Bool else { return (nil, "setTask needs a path, a line and checked") }
-            if let problem = TaskList.set(path: path, line: line, checked: checked) { return (nil, problem) }
-            return (true, nil)
+                  let checked = a["checked"] as? Bool else { throw Problem("setTask needs a path, a line and checked") }
+            if let problem = TaskList.set(path: path, line: line, checked: checked) { throw Problem(problem) }
+            return true
         case "commands":
-            return (Commands.list(), nil)
+            return Commands.list()
         case "runCommand":
-            guard let id = args as? String else { return (nil, "runCommand needs an id") }
-            Commands.run(id)
-            return (nil, nil)
+            Commands.run(try arg(args, "runCommand needs an id"))
         case "openDoopBox":
             DoopBox.open()
-            return (nil, nil)
         case "revealInFinder":
-            guard let path = args as? String else { return (nil, "revealInFinder needs a path") }
+            let path: String = try arg(args, "revealInFinder needs a path")
             NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: path)])
-            return (nil, nil)
         case "contextMenu":
             guard let a = args as? [String: Any], let path = a["path"] as? String,
                   let kind = (a["kind"] as? String).flatMap(ContextMenu.Kind.init(rawValue:))
-            else { return (nil, "contextMenu needs a path and a kind") }
+            else { throw Problem("contextMenu needs a path and a kind") }
             ContextMenu.show(for: path, kind: kind, in: webView,
                              onClose: { [weak self] in self?.state.close(path) },
                              onEdit: { [weak self] action in self?.send("treeEdit", ["action": action, "path": path]) })
             // Opening with another editor makes it the default, which the header shows.
             send("state", snapshot)
-            return (nil, nil)
         case "openFile":
             // A link in a document to another file beside it.
             guard let path = args as? String, FileManager.default.fileExists(atPath: path) else {
-                return (nil, "no such file")
+                throw Problem("no such file")
             }
             state.open(URL(filePath: path))
-            return (nil, nil)
         case "openURL":
             guard let string = args as? String, let url = URL(string: string), Self.isExternal(url) else {
-                return (nil, "not a web link")
+                throw Problem("not a web link")
             }
             NSWorkspace.shared.open(url)
-            return (nil, nil)
-        case "dragRegions":
-            webView.setDragRegions(args as? [String: Any] ?? [:])
-            return (nil, nil)
         default:
-            return (nil, "unknown call: \(name)")
+            throw Problem("unknown call: \(name)")
         }
+        return nil
     }
 }

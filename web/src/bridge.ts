@@ -2,6 +2,10 @@
 // events with `window.trike.emit(type, payload)`. In a plain browser (no Swift), `call`
 // answers from a stand-in so the UI can be built with `npm run dev` alone.
 
+import { useEffect, useRef, useState } from 'react'
+import { coalesce } from './coalesce'
+import { inside } from './paths'
+
 export type Theme = { id: string; name: string; appearance: string; css: Record<string, string> }
 
 /** What the Settings window shows: every Rex theme, the one picked for each appearance (null
@@ -43,11 +47,11 @@ export type Settings = {
 }
 
 /** A space of the sidebar, as Arc's: its name and the folder whose items it holds. */
-export type Space = { name: string; folder: string; icon: string }
+type Space = { name: string; folder: string; icon: string }
 
 /** Default: the space of the open items in no other's folder. Its icon is an SF Symbol's name,
     or `trike` for Trike's mark. */
-export type DefaultSpace = { name: string; icon: string }
+type DefaultSpace = { name: string; icon: string }
 
 /** Something opened in the window: a folder (a repo when it has a branch) or a single file. */
 export type Item = { path: string; kind: 'folder' | 'file'; branch: string | null }
@@ -122,7 +126,24 @@ export type FileContent =
   | { kind: 'text'; size: number; text: string }
   | { kind: 'binary' | 'tooLarge' | 'folder' | 'missing'; size: number }
 
-type Events = {
+/** The window before the shell's first answer: nothing open, nothing set. */
+export const blankState: State = {
+  items: [],
+  selected: null,
+  recents: [],
+  home: '',
+  editors: [],
+  editor: null,
+  theme: null,
+  codeFont: null,
+  doop: null,
+  doopBox: false,
+  wrap: false,
+  spaces: [],
+  defaultSpace: { name: 'Default', icon: 'trike' },
+}
+
+export type Events = {
   state: State
   theme: Theme | null
   toggleSidebar: null
@@ -146,11 +167,14 @@ type Events = {
   /** ⌘E: read ↔ edit a Markdown file, rendered ↔ source for HTML and SVG. */
   toggleView: null
   zoom: number
+  /** ⌘+ (1), ⌘- (-1) or ⌘0 (0): the page makes the text larger, or asks for the whole zoomed. */
+  zoomKey: number
   fullScreen: boolean
   /** ⇧⌘↩: focus mode on or off. */
   focus: null
-  /** Paths that changed under an open item (FSEvents, a moment after they settle). */
-  fsChanged: { item: string; paths: string[] }
+  /** Paths that changed under an open item (FSEvents, a moment after they settle). With `all`,
+      the window was away while too much changed to list: anything under the item may have. */
+  fsChanged: { item: string; paths: string[]; all?: boolean; git?: boolean }
   /** Edit › Find (⌘F), Find Next (⌘G), Find Previous (⇧⌘G). */
   find: 'open' | 'next' | 'previous'
   /** A web address handed to Trike (from Rex, say), for the browser or Design mode. */
@@ -158,7 +182,7 @@ type Events = {
   /** A tree edit from the right-click menu (with its path), File › New (⌘N, ⇧⌘N) or the tree's
       header (without). */
   treeEdit: { action: 'newFile' | 'newFolder' | 'rename' | 'duplicate' | 'trash' | 'refresh'; path?: string }
-  /** Edit › Find in Folder (⌘⇧F). */
+  /** Edit › Find in Folder (⇧⌘F). */
   findInFolder: null
   /** A path inside an open folder, opened again (from Rex, say): shown in the folder's tree. */
   reveal: { root: string; path: string; folder: boolean }
@@ -198,23 +222,57 @@ export function call<T>(name: string, args: unknown = null): Promise<T> {
 
 export const inShell = !!window.webkit?.messageHandlers.trike
 
+/** Whether a file change touches the file at `path`. */
+export const touches = ({ item, paths, all }: Events['fsChanged'], path: string) =>
+  all ? inside(path, item) : paths.includes(path)
+
+/** `fn` on each `type` event while the component is there, the latest `fn` each time, so it is
+    listened for once. */
+export function useBridgeEvent<K extends keyof Events>(type: K, fn: Handler<Events[K]>) {
+  const latest = useRef(fn)
+  latest.current = fn
+  useEffect(() => on(type, (payload) => latest.current(payload)), [type])
+}
+
+/** What the shell answers `name` with for `arg`: null while `arg` is, and until it has answered
+    again each time `arg` changes. With `stale`, it asks again when files change in a way
+    `stale` says touch the answer, once more after a burst rather than for each change. An answer
+    `same` says matches the one before keeps that one, so nothing showing it renders again. */
+export function useCall<T>(
+  name: string,
+  arg: string | null,
+  stale?: (change: Events['fsChanged']) => boolean,
+  same?: (before: T, after: T) => boolean,
+): T | null {
+  const [value, setValue] = useState<T | null>(null)
+  useEffect(() => {
+    setValue(null)
+    if (!arg) return
+    let live = true
+    const read = coalesce(() =>
+      call<T | null>(name, arg).then((v) => live && setValue((before) => (before !== null && v !== null && same?.(before, v) ? before : v))),
+    )
+    read()
+    const off = stale && on('fsChanged', (change) => stale(change) && read())
+    return () => {
+      live = false
+      off?.()
+    }
+  }, [name, arg])
+  return value
+}
+
+/** Why something failed, as a line to show: a call the shell turned down, or anything else. */
+export const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
 async function standIn(name: string): Promise<unknown> {
   switch (name) {
     case 'hello':
       return {
+        ...blankState,
         items: [{ path: '/example/App.tsx', kind: 'file', branch: null }],
         selected: '/example/App.tsx',
-        recents: [],
         home: '/example',
-        editors: [],
-        editor: null,
-        theme: null,
-        codeFont: null,
-        doop: null,
-        doopBox: false,
-        wrap: false,
-        spaces: [],
-        defaultSpace: { name: 'Default', icon: 'trike' },
       } satisfies State
     case 'commands':
       return [
