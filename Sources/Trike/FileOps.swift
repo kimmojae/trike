@@ -83,10 +83,29 @@ enum FileOps {
     }
 
     /// `path` moved to the Trash, from where it can be put back.
-    static func trash(_ path: String) throws(Problem) -> String {
+    @MainActor static func trash(_ path: String) throws(Problem) -> String {
         do {
-            try FileManager.default.trashItem(at: URL(filePath: path), resultingItemURL: nil)
+            var inTrash: NSURL?
+            try FileManager.default.trashItem(at: URL(filePath: path), resultingItemURL: &inTrash)
+            if let inTrash = inTrash as URL? { trashed = (trashed + [(path, inTrash)]).suffix(20) }
             return path
+        } catch {
+            throw Problem(error.localizedDescription)
+        }
+    }
+
+    /// What ⌘⌫ put in the Trash lately, latest last, to put back with ⌘Z as Finder does.
+    @MainActor private static var trashed: [(from: String, inTrash: URL)] = []
+
+    /// Puts the last thing trashed back where it was; its path, or nil with nothing to put back
+    /// (emptied from the Trash since, or its place taken).
+    @MainActor static func untrash() throws(Problem) -> String? {
+        guard let last = trashed.popLast() else { return nil }
+        guard FileManager.default.fileExists(atPath: last.inTrash.path) else { return nil }
+        guard !FileManager.default.fileExists(atPath: last.from) else { throw Problem("Something named “\(URL(filePath: last.from).lastPathComponent)” is there now.") }
+        do {
+            try FileManager.default.moveItem(at: last.inTrash, to: URL(filePath: last.from))
+            return last.from
         } catch {
             throw Problem(error.localizedDescription)
         }

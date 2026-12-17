@@ -30,7 +30,7 @@
 - **Live**: everything updates as files change on disk
 - **Rex's look**: [Rex](https://www.superlogical.com/rex)'s 42 themes and its terminal font, light and dark
 
-Trike views code and hands editing to your code editor; Markdown it edits itself. Its tree makes,
+Trike views code and hands editing to your code editor; Markdown it edits itself, and env files and .txt open ready to edit. Its tree makes,
 renames, duplicates and trashes files and folders, as Finder does; drag a row onto a folder to move it,
 or drop files from Finder to copy them in. A repo's branch label switches its branch, or
 opens another of its worktrees.

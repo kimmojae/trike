@@ -26,6 +26,11 @@ const isHtml = (path: string) => /\.html?$/i.test(path)
 const isSvg = (path: string) => /\.svg$/i.test(path)
 /** Files shown rendered by default, with their source a click away. */
 export const isRendered = (path: string) => isMarkdown(path) || isHtml(path) || isSvg(path)
+/** Plain text worth changing a line of without the code editor: env files (.env, .env.local)
+    and .txt. It shows editable at once, as editors show it: read, it would look the same. Code
+    itself goes to the editor, which knows the language. */
+export const isPlainText = (path: string) => /(^|\/)\.env(\.[^/]*)?$|\.txt$/i.test(path)
+
 
 /** The card's body for one file: where it is, then its contents. */
 export function FilePane({ path, root, view, covered, findAt, onOpenFile }: {
@@ -50,8 +55,8 @@ export function FilePane({ path, root, view, covered, findAt, onOpenFile }: {
   const quickLook = !image && !audio && (isQuickLook(path) || content?.kind === 'binary')
 
   // A Markdown file's source is editable, with the page beside it following the text as it's
-  // typed (hidden when the card is too narrow for both).
-  const editing = isMarkdown(path) && view !== 'preview' && content?.kind === 'text'
+  // typed (hidden when the card is too narrow for both); plain text is, alone.
+  const editing = (isPlainText(path) || (isMarkdown(path) && view !== 'preview')) && content?.kind === 'text'
   const [draft, setDraft] = useState<string | null>(null)
   const draftTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const onDraft = (text: string) => {
@@ -126,6 +131,19 @@ export function FilePane({ path, root, view, covered, findAt, onOpenFile }: {
             <AudioView path={path} size={content?.size ?? null} />
           ) : quickLook ? (
             <QuickLook path={path} covered={covered} />
+          ) : editing && content.kind === 'text' && !isMarkdown(path) ? (
+            <Suspense>
+              <MarkdownEditor
+                path={path}
+                text={content.text}
+                plain
+                onSaved={(text) => setContent({ kind: 'text', size: new Blob([text]).size, text })}
+                control={editorControl}
+                find={find.query}
+                onFindResult={setEditorResult}
+                findStep={editorStep}
+              />
+            </Suspense>
           ) : editing && content.kind === 'text' ? (
             <Suspense>
               <div className={styles.split} ref={split.box} style={{ '--ratio': split.ratio } as CSSProperties}>

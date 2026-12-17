@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react'
 import { EditorSelection, EditorState, StateEffect, StateField } from '@codemirror/state'
 import { Decoration, EditorView, drawSelection, highlightActiveLine, keymap, lineNumbers, type DecorationSet } from '@codemirror/view'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
-import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
+import { HighlightStyle, StreamLanguage, syntaxHighlighting } from '@codemirror/language'
 import { markdown } from '@codemirror/lang-markdown'
 import { tags as t } from '@lezer/highlight'
 import { call, errorText } from '../bridge'
@@ -10,7 +10,7 @@ import { compile, matchAll } from '../find/domFind'
 import type { FindQuery, FindResult } from '../find/FindBar'
 import styles from './MarkdownEditor.module.css'
 
-// A Markdown file's source, editable (CodeMirror 6, which Obsidian uses too). It saves itself
+// A Markdown file's source (or an env file's, plain), editable (CodeMirror 6, which Obsidian uses too). It saves itself
 // a moment after typing stops, and at once on ⌘S. The file may be edited meanwhile by an agent
 // in Rex: unedited text follows the file, and edited text is saved only over what it was
 // edited from (FileWriter.swift), so a change made meanwhile shows instead of being lost.
@@ -73,6 +73,36 @@ const markdownColours = HighlightStyle.define([
   { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: 'rgb(var(--super-text-tertiary))' },
 ])
 
+// An env file's lines: `# a comment`, or `export KEY=value`, the key and value in the code
+// view's colours. ⌘/ comments lines out with #.
+const env = StreamLanguage.define<{ value: boolean }>({
+  startState: () => ({ value: false }),
+  token(stream, state) {
+    if (stream.sol()) state.value = false
+    // A # after a space ends the value: the rest is a comment.
+    if (state.value && stream.match(/^\s+#.*/)) return 'comment'
+    if (stream.sol() && stream.match(/^\s*#.*/)) return 'comment'
+    if (stream.eatSpace()) return null
+    if (!state.value) {
+      if (stream.match(/^export\b/)) return 'keyword'
+      if (stream.match(/^[^=\s#]+/)) return 'propertyName'
+      if (stream.eat('=')) return (state.value = true), 'operator'
+      stream.next()
+      return null
+    }
+    stream.next()
+    return 'string'
+  },
+  languageData: { commentTokens: { line: '#' } },
+})
+
+const envColours = HighlightStyle.define([
+  { tag: t.comment, color: 'rgb(var(--super-text-tertiary))', fontStyle: 'italic' },
+  { tag: t.keyword, color: 'var(--super-tt-5)' },
+  { tag: t.propertyName, color: 'var(--super-tt-4)' },
+  { tag: t.string, color: 'var(--super-tt-2)' },
+])
+
 // The editor in the Rex theme's colours, set like the code view beside it.
 const theme = EditorView.theme({
   '&': { height: '100%', color: 'var(--super-tt-fg)', backgroundColor: 'transparent' },
@@ -93,8 +123,10 @@ const theme = EditorView.theme({
 /** What the page beside the editor can ask of it. */
 export type EditorControl = { toggleTask: (line: number, checked: boolean) => void }
 
-export function MarkdownEditor({ path, text, onSaved, onChange, control, find, onFindResult, findStep }: {
+export function MarkdownEditor({ path, text, plain, onSaved, onChange, control, find, onFindResult, findStep }: {
   path: string
+  /** Plain text (an env file, .txt): no Markdown colours. */
+  plain?: boolean
   /** The file as last read; it changes when the file changes on disk. */
   text: string
   /** Told what was written, so the preview shows it without waiting for the file to be read. */
@@ -254,8 +286,8 @@ export function MarkdownEditor({ path, text, onSaved, onChange, control, find, o
           drawSelection(),
           highlightActiveLine(),
           EditorView.lineWrapping,
-          markdown(),
-          syntaxHighlighting(markdownColours),
+          ...(!plain ? [markdown(), syntaxHighlighting(markdownColours)]
+            : /(^|\/)\.env/.test(path) ? [env, syntaxHighlighting(envColours)] : []),
           theme,
           findMarks,
           keymap.of([

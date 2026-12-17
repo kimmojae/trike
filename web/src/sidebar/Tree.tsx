@@ -239,6 +239,9 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin, onCrea
     const target = path ?? cursor ?? selected
     if (action === 'refresh') return refresh()
     if (action === 'newFile' || action === 'newFolder') {
+      // Without a path, beside what the tree shows picked: the row the keys moved to, else the
+      // file open; with neither (or after a click below the rows), the folder itself.
+      const target = path ?? (keyed ? cursor : selected)
       const folder = !target || !target.startsWith(root + '/') ? root : isDir(target) ? target : parentOf(target)
       if (folder !== root && !expanded.has(folder)) onToggle(folder)
       setEditing({ kind: 'new', folder, directory: action === 'newFolder' })
@@ -256,8 +259,10 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin, onCrea
         .catch(fail)
     } else if (action === 'trash') {
       const at = rows.findIndex((r) => r.entry.path === target)
-      call('trashEntry', target)
-        .then(() => {
+      call<string | null>('trashEntry', target)
+        .then((trashed) => {
+          // Null: not trashed after all, the question answered Cancel.
+          if (!trashed) return
           relist(parentOf(target))
           // The cursor moves to the row that takes its place.
           const next = rows.slice(at + 1).find((r) => !r.entry.path.startsWith(target + '/')) ?? rows[at - 1]
@@ -273,6 +278,18 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin, onCrea
     if (event.metaKey && event.key === 'Backspace' && cursor) {
       event.preventDefault()
       edit({ action: 'trash', path: cursor })
+      return
+    }
+    // ⌘Z puts back what ⌘⌫ trashed, as in Finder.
+    if (event.metaKey && !event.shiftKey && event.key === 'z') {
+      event.preventDefault()
+      call<string | null>('untrash')
+        .then((path) => {
+          if (!path) return
+          relist(parentOf(path))
+          setCursor(path)
+        })
+        .catch(fail)
       return
     }
     if (event.metaKey || event.altKey || event.ctrlKey) return
@@ -317,7 +334,11 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin, onCrea
       ref={scroller}
       tabIndex={0}
       onKeyDown={onKeyDown}
-      onPointerDown={() => setKeyed(false)}
+      onPointerDown={(event) => {
+        setKeyed(false)
+        // A click below the rows picks nothing, so ⌘N makes the new file at the top.
+        if (!(event.target as Element).closest('[data-row]')) setCursor(null)
+      }}
       data-drop-folder={root}
       // A row dragged within the tree: the folder under the pointer takes it.
       onDragOver={(event) => {
@@ -352,6 +373,7 @@ export function Tree({ root, expanded, selected, onToggle, onOpen, onPin, onCrea
           return (
             <div
               key={entry.path}
+              data-row
               className={[
                 styles.row,
                 entry.path === selected && styles.selected,

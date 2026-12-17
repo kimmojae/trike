@@ -90,6 +90,27 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         paths.contains { path in !ignored.contains { path == $0 || path.hasPrefix($0 + "/") } }
     }
 
+    /// Asks before ⌘⌫ trashes, as VS Code does, until told not to ask again.
+    private func confirmTrash(_ path: String) async -> Bool {
+        let key = "trashWithoutAsking"
+        if UserDefaults.standard.bool(forKey: key) { return true }
+        let url = URL(filePath: path)
+        let folder = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+        let alert = NSAlert()
+        alert.messageText = folder
+            ? "Are you sure you want to delete “\(url.lastPathComponent)” and its contents?"
+            : "Are you sure you want to delete “\(url.lastPathComponent)”?"
+        alert.informativeText = "You can put it back with ⌘Z, or from the Trash."
+        alert.addButton(withTitle: "Move to Trash")
+        alert.addButton(withTitle: "Cancel")
+        alert.showsSuppressionButton = true
+        alert.suppressionButton?.title = "Do not ask me again"
+        let answer = await alert.beginSheetModal(for: window)
+        guard answer == .alertFirstButtonReturn else { return false }
+        if alert.suppressionButton?.state == .on { UserDefaults.standard.set(true, forKey: key) }
+        return true
+    }
+
     // MARK: Away
 
     /// The window is closed (it is kept, to show again) or in the Dock: nothing shows the files,
@@ -403,7 +424,11 @@ final class MainWindow: NSObject, WKScriptMessageHandlerWithReply, WKNavigationD
         case "duplicateEntry":
             return try FileOps.duplicate(try arg(args, "duplicateEntry needs a path"))
         case "trashEntry":
-            return try FileOps.trash(try arg(args, "trashEntry needs a path"))
+            let path: String = try arg(args, "trashEntry needs a path")
+            guard await confirmTrash(path) else { return nil }
+            return try FileOps.trash(path)
+        case "untrash":
+            return try FileOps.untrash()
         case "setTask":
             // A checkbox clicked in a Markdown preview.
             guard let a = args as? [String: Any], let path = a["path"] as? String, let line = a["line"] as? Int,
