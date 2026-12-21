@@ -61,7 +61,7 @@ export function CardBody({ mode, state, selected, root, file, view, findAt, cove
     )
   if (mode === 'design' && design.key && design.doop && design.ready)
     return design.state?.error ? (
-      <DoopOff doop={design.doop} doopBox={state.doopBox} retry={() => design.go('reload')} />
+      <DoopOff doop={design.doop} doopBox={state.doopBox} loading={design.state.loading} retry={() => design.go('reload')} />
     ) : (
       <BrowserPage key={design.key} viewKey={design.key} home={design.home} state={design.state} go={design.go} covered={covered} />
     )

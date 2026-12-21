@@ -151,8 +151,9 @@ final class Browsers: NSObject, WKNavigationDelegate, WKUIDelegate {
         return String(decoding: data, as: UTF8.self) + "[0]"
     }
 
+    /// A page that failed keeps its error until another commits, so what shows the error (and
+    /// waits on it, as the Design mode for Doop starting) isn't taken away by each try.
     private func load(_ view: WKWebView, _ key: String, _ url: URL) {
-        errors[key] = nil
         requested[key] = url
         if url.isFileURL {
             view.loadFileURL(url, allowingReadAccessTo: readAccess[key] ?? url.deletingLastPathComponent())

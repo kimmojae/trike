@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Palette } from 'lucide-react'
 import { call } from '../bridge'
 import { Notice, NoticeButton } from '../Notice'
@@ -8,10 +8,12 @@ const START_TIMEOUT = 60_000
 
 /** The Design mode when its Doop doesn't answer, which says so rather than a bare connection
     error. A local Doop can be started by opening DoopBox; the canvas then loads by itself. */
-export function DoopOff({ doop, doopBox, retry }: {
+export function DoopOff({ doop, doopBox, loading, retry }: {
   doop: string
   /** Whether DoopBox is installed. */
   doopBox: boolean
+  /** A try is still loading: a Doop just started can take a while to answer the first. */
+  loading: boolean
   /** Loads the canvas again. */
   retry: () => void
 }) {
@@ -20,10 +22,13 @@ export function DoopOff({ doop, doopBox, retry }: {
   const host = new URL(doop).host
   const local = /^(localhost|127\.0\.0\.1)(:|$)/.test(host)
 
-  // Asks again until Doop answers, which takes this card away, or the wait runs out.
+  // Asks again until Doop answers, which takes this card away, or the wait runs out; never over
+  // a try still loading, which would cancel it.
+  const busy = useRef(loading)
+  busy.current = loading
   useEffect(() => {
     if (!starting) return
-    const poll = setInterval(retry, 1500)
+    const poll = setInterval(() => busy.current || retry(), 1500)
     const stop = setTimeout(() => {
       setStarting(false)
       setLate(true)
